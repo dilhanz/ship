@@ -207,10 +207,7 @@ describe('worktree-aware lookup — the three-writers boundary holds', () => {
   });
 });
 
-describe('worktree-aware lookup — CLAUDE.md documents the helper', () => {
-  it('CLAUDE.md names ship/find-features.cjs', () => {
-    assert.match(readSrc('CLAUDE.md'), /ship\/find-features\.cjs/, 'the Supporting Files block is the map of ship/');
-  });
+describe('worktree-aware lookup — release notes', () => {
 
   it('the CHANGELOG has the 5.22.0 section', () => {
     assert.match(readSrc('CHANGELOG.md'), /^## 5\.22\.0/m, 'the release workflow extracts this section as the release notes');

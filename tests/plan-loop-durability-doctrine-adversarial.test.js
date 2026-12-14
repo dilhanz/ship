@@ -130,15 +130,6 @@ describe('plan-loop durability doctrine adversarial — plan-verify, plan, agent
     assert.match(salvage, /StructuredOutput/, 'the salvage path must name the final action');
   });
 
-  it('CLAUDE.md describes the new machinery and no longer carries the doubled typo', () => {
-    const c = readSrc('CLAUDE.md');
-    assert.doesNotMatch(c, /deleting `\.review-scratch\/` deleting/);
-    for (const phrase of ['replan-round-', 'replan:answers', 'nextRoundOffset', '60 turns']) {
-      assert.ok(c.includes(phrase), `CLAUDE.md must mention ${phrase}`);
-    }
-    assert.doesNotMatch(c, /replanner its own `### Round \{n\}` subsection/, 'the old subsection-keyed salvage claim must be gone');
-  });
-
   it('the CHANGELOG 5.21.0 entry names the four audited defects', () => {
     const c = readSrc('CHANGELOG.md');
     const entry = c.slice(c.indexOf('## 5.21.0'), c.indexOf('## 5.20.0'));

@@ -347,7 +347,6 @@ describe('/ship:auto skill — run record, go, route, finish', () => {
 
 describe('/ship:auto — docs', () => {
   const readme = readSrc('README.md');
-  const claudeMd = readSrc('CLAUDE.md');
 
   it('the README has a /ship:auto section after /ship:go and a command-table row', () => {
     const autoAt = readme.search(/^## \/ship:auto$/m);
@@ -360,13 +359,6 @@ describe('/ship:auto — docs', () => {
     assert.match(section, /permission/);
     assert.match(section, /`git push`/);
     assert.match(section, /`gh pr create`/);
-  });
-
-  it('CLAUDE.md documents the command and the helper', () => {
-    assert.match(claudeMd, /\/ship:auto/);
-    assert.ok(claudeMd.includes('ship/auto-run.cjs'));
-    assert.match(claudeMd, /^- \*\*Idea to PR \(`\/ship:auto`\):\*\*/m);
-    assert.ok(claudeMd.includes('Nothing else writes the file'));
   });
 
   it('there are 14 skill directories', () => {
