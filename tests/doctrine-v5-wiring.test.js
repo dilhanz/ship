@@ -69,11 +69,6 @@ describe('v5 wiring — residual scaffolding gone', () => {
     assert.match(start, /directory exists without a CONTEXT\.md/, 'a leftover empty directory is treated as fresh');
   });
 
-  it('legacy reinstall removes the retired brainstormer agent', () => {
-    assert.match(readSrc('install.js'), /LEGACY_FILES = \[[\s\S]*path\.join\('agents', 'ship-brainstormer\.md'\)/,
-      'LEGACY_FILES must delete agents/ship-brainstormer.md');
-  });
-
   it('plan-verify no longer format-polices the plan document', () => {
     const c = readSrc('skills/plan-verify/SKILL.md');
     assert.ok(!/Exploration Summary.*non-empty/i.test(c), 'the Exploration Summary non-empty check is removed');

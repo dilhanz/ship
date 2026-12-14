@@ -156,7 +156,3 @@ Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-v
   }
 }
 ```
-
-### Legacy install
-
-`npx github:dilhanz/ship` still works but is deprecated — use the plugin system for automatic updates and clean uninstall.

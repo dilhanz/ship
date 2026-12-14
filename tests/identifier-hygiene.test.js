@@ -2,8 +2,7 @@
 // lines inside agent prompts (`node tick.cjs {feature} {task-id} …`). These
 // tests hold every layer to the same plain-token rule: the shared validators,
 // the task lister, both workflow scripts, and the verify-scratch helper. They
-// also cover the two neighbouring hardening changes that have no other home:
-// the legacy installer refusing an unparseable settings.json, and the CI
+// also cover a neighbouring hardening change that has no other home: the CI
 // workflows' token scope and action pins.
 
 const { describe, it } = require('node:test');
@@ -200,55 +199,6 @@ describe('identifier hygiene — verify-scratch', () => {
         const r = validateRecord(bad, dir);
         assert.equal(r.valid, false);
         assert.match(r.reason, /invalid feature/, bad);
-      }
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  });
-});
-
-describe('legacy installer — settings.json is never overwritten blind', () => {
-  const INSTALL = path.join(ROOT, 'install.js');
-  const install = (cwd) => spawnSync(process.execPath, [INSTALL], { cwd, encoding: 'utf8', env: cleanEnv() });
-
-  it('refuses an unparseable settings.json and installs nothing', () => {
-    const dir = tmpDir('ship-install-');
-    try {
-      const settings = path.join(dir, '.claude', 'settings.json');
-      fs.mkdirSync(path.dirname(settings), { recursive: true });
-      const original = '{\n  // my rules\n  "permissions": { "deny": ["Bash(rm -rf *)"] }\n}\n';
-      fs.writeFileSync(settings, original);
-
-      const r = install(dir);
-      assert.equal(r.status, 1);
-      assert.match(r.stderr, /settings\.json is not valid JSON/);
-      assert.match(r.stderr, /Nothing was installed/);
-      assert.equal(fs.readFileSync(settings, 'utf8'), original, 'the file is left byte-identical');
-      assert.deepEqual(fs.readdirSync(path.join(dir, '.claude')), ['settings.json']);
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it('keeps existing keys, registers only hook files that ship, and drops a stale subagent-stop entry', () => {
-    const dir = tmpDir('ship-install-');
-    try {
-      const settings = path.join(dir, '.claude', 'settings.json');
-      fs.mkdirSync(path.dirname(settings), { recursive: true });
-      fs.writeFileSync(settings, JSON.stringify({
-        permissions: { deny: ['Bash(rm -rf *)'] },
-        hooks: { SubagentStop: [{ hooks: [{ type: 'command', command: 'node .claude/hooks/subagent-stop.cjs' }] }] },
-      }));
-
-      const r = install(dir);
-      assert.equal(r.status, 0, r.stderr);
-      const after = JSON.parse(fs.readFileSync(settings, 'utf8'));
-      assert.deepEqual(after.permissions, { deny: ['Bash(rm -rf *)'] });
-      assert.equal(after.hooks.SubagentStop, undefined);
-      const commands = Object.values(after.hooks).flat().flatMap((g) => g.hooks.map((h) => h.command)).concat(after.statusLine.command);
-      assert.ok(commands.length >= 5);
-      for (const command of commands) {
-        assert.ok(fs.existsSync(path.join(dir, command.split(' ')[1])), `registered but not installed: ${command}`);
       }
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });

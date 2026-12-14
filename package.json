@@ -2,7 +2,6 @@
   "name": "ship",
   "version": "5.34.0",
   "description": "A feature-centric development framework for Claude Code",
-  "bin": "./install.js",
   "engines": {
     "node": ">=18"
   },
