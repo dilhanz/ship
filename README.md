@@ -144,15 +144,4 @@ Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-v
 
 **Three reference skills** preloaded into agents: `deviation-rules` (what to do when reality diverges from the plan), `git-commits` (atomic commit discipline), and `tdd` (RED-GREEN-REFACTOR when tasks are test-backed).
 
-**Hooks** keep sessions honest: Ship awareness is injected at session start and after context compaction, `git add .` is blocked to enforce atomic commits, and context-usage warnings fire before the window fills.
-
-**Status line** (optional) — model, current task, context bar, session cost. The plugin system can't register it automatically, so add to `~/.claude/settings.json`:
-
-```json
-{
-  "statusLine": {
-    "type": "command",
-    "command": "node ~/.claude/plugins/marketplaces/dilhanz-ship/hooks/statusline.cjs"
-  }
-}
-```
+**Hooks** keep sessions honest: Ship awareness is injected at session start and after context compaction, and `git add .` is blocked to enforce atomic commits.
