@@ -183,13 +183,12 @@ describe('worktree-aware lookup — hooks stay per-lane', () => {
 });
 
 describe('worktree-aware lookup — the three-writers boundary holds', () => {
-  it('no skill or agent outside start/ledger/finish/help mentions LEDGER.md', () => {
+  it('no skill or agent outside start/ledger/finish mentions LEDGER.md', () => {
     const roots = ['skills', 'agents'];
     const allowed = new Set([
       'skills/ledger/SKILL.md',
       'skills/start/SKILL.md',
       'skills/finish/SKILL.md',
-      'skills/help/SKILL.md', // names the command; does not write the file
     ]);
     for (const root of roots) {
       const dir = path.join(repoRoot, root);

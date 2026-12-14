@@ -4,7 +4,7 @@
  * Written by the ship-verifier for the rules-not-babysitting feature.
  * Covers seams the doctrine-v5 invariant file does not:
  *   1. Residual v4 scaffolding phrases doctrine-v5 does not grep for
- *   2. Cross-skill contracts (go ↔ plan-verify, design ↔ plan, builder ↔ build)
+ *   2. Cross-skill contracts (go ↔ plan-verify, builder ↔ build)
  *   3. CHANGELOG heading agrees with ship/VERSION
  *   4. Build-skill internal step references resolve after the 3.1 rewire
  *
@@ -21,11 +21,6 @@ const repoRoot = path.resolve(__dirname, '..');
 const readSrc = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
 
 describe('v5 wiring — residual scaffolding gone', () => {
-  it('design skill dropped all three canned philosophies (incl. Clean Architecture)', () => {
-    const c = readSrc('skills/design/SKILL.md');
-    assert.ok(!c.includes('Clean Architecture'), 'design must not carry the Clean Architecture philosophy');
-  });
-
   it('brainstorm has no model pin', () => {
     // The brainstorm runs inline in /ship:start, so the start skill's model applies.
     const c = readSrc('skills/start/references/brainstorm.md');
@@ -107,11 +102,6 @@ describe('v5 wiring — cross-skill contracts hold', () => {
     assert.ok(pv.includes('**Status:** APPROVED'), 'PLAN.md append keeps the APPROVED branch verbatim');
     assert.ok(pv.includes('**Status:** NEEDS-REVISION'), 'PLAN.md append keeps the NEEDS-REVISION branch verbatim');
     assert.ok(pv.includes('status: plan-verified'), 'plan-verify still advances the status machine on approval');
-  });
-
-  it('design writes the Chosen Architecture section the plan skill consumes', () => {
-    assert.ok(readSrc('skills/design/SKILL.md').includes('## Chosen Architecture'), 'design writes the section');
-    assert.ok(readSrc('skills/plan/SKILL.md').includes('## Chosen Architecture'), 'plan consumes the section');
   });
 
   it('builder still emits every status the build skill handles', () => {

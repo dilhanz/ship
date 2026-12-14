@@ -61,11 +61,6 @@ describe('v5 — quotas removed', () => {
       'build skill must not duplicate the reviewer verify re-run');
   });
 
-  it('design skill has no canned philosophies', () => {
-    const c = readSrc('skills/design/SKILL.md');
-    assert.ok(!c.includes('Minimal Changes'), 'design must not carry the Minimal Changes philosophy');
-    assert.ok(!c.includes('Pragmatic Balance'), 'design must not carry the Pragmatic Balance philosophy');
-  });
 });
 
 // ---------------------------------------------------------------------------

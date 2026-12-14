@@ -150,7 +150,6 @@ describe('ledger — exactly three writers', () => {
       'skills/ledger/SKILL.md',
       'skills/start/SKILL.md',
       'skills/finish/SKILL.md',
-      'skills/help/SKILL.md', // names the command; does not write the file
     ]);
     for (const root of roots) {
       const dir = path.join(repoRoot, root);

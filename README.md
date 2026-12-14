@@ -128,7 +128,6 @@ Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-v
 | `/ship:go [--auto]` | Auto-run everything from plan to verify |
 | `/ship:auto "idea"` | Brainstorm, then everything through to a pull request, with no further prompts |
 | `/ship:ledger [verb]` | Show or reorder the planned-feature ledger |
-| `/ship:design` | Compare 2–3 architecture approaches before planning (optional) |
 | `/ship:plan` | Plan tasks manually → PLAN.md |
 | `/ship:plan-verify` | Single-shot independent plan review |
 | `/ship:build` | Build manually, phase by phase, with the review gate |
@@ -136,7 +135,6 @@ Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-v
 | `/ship:finish` | PR / merge / keep, then archive the feature |
 | `/ship:status` | All features and where they stand |
 | `/ship:resume` | Pick up where you left off |
-| `/ship:help` | Full command reference |
 
 ## Under the hood
 

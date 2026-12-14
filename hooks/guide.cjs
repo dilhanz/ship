@@ -20,7 +20,6 @@ process.stdin.on('end', () => {
       '- New feature or fix to build → /ship:start "description"',
       '- Continue previous work → /ship:resume',
       '- Check progress → /ship:status',
-      '- Full command reference → /ship:help',
       'Only suggest Ship for multi-step feature work. Quick edits, questions, or explorations don\'t need it. Don\'t force it — if the user declines, work normally.',
       featureState ? '\n' + featureState : ''
     ].filter(Boolean).join('\n');
