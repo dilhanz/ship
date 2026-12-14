@@ -183,7 +183,7 @@ describe('--auto wording matches what it does', () => {
 // reaches buildPrompt/reviewPrompt, so the sweep must live in the per-task
 // prompts and the package review too, or 5.30.0 is off by default.
 describe('fix-class sweep — per-task build mode', () => {
-  const { run, WORKFLOW } = require('./go-per-phase-golden.test.js');
+  const { run, WORKFLOW } = require('./helpers/go-harness.js');
   const src = fs.readFileSync(WORKFLOW, 'utf8');
   const T = { id: '7', name: 'Add the year to history dates', docsOnly: false };
   const perTaskFix = { feature: 'demo', shipRoot: '/r', phases: [{ id: 'fix-2', name: 'Verify fix round 2', tasks: [T] }] };

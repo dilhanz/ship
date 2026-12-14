@@ -1,7 +1,7 @@
 /**
  * Per-task build dispatch in the /ship:go workflow.
  *
- * With a task list on the phase and no `buildMode: 'per-phase'`, the workflow
+ * With a task list on the phase, the workflow
  * dispatches one fresh builder per pending task. Each builder's input is a
  * brief file it generates with ship/task-brief.cjs — never PLAN.md or
  * CONTEXT.md — and it ticks the task done with ship/tick.cjs. The phase's
@@ -12,7 +12,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const { run, WORKFLOW } = require('./go-per-phase-golden.test.js');
+const { run, WORKFLOW } = require('./helpers/go-harness.js');
 
 const src = fs.readFileSync(WORKFLOW, 'utf8');
 const ROOT = '/opt/ship-root';
@@ -168,13 +168,5 @@ describe('go workflow — per-task build dispatch', () => {
     });
     assert.deepEqual(labels(calls), ['build:p1', 'review:p1', 'verify']);
     assert.deepEqual(result.completed[0].builderEvidence, []);
-  });
-
-  it("buildMode 'per-phase' overrides the task list", async () => {
-    const { calls } = await run(src, args({ buildMode: 'per-phase' }), (label) => {
-      if (label === 'build:p1') return { ...done(['aaa1111']), tasks_total: 2 };
-      return happy(label);
-    });
-    assert.deepEqual(labels(calls), ['build:p1', 'review:p1', 'verify']);
   });
 });

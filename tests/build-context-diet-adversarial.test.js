@@ -12,7 +12,7 @@ const ROOT = path.join(__dirname, '..');
 const { tick } = require(path.join(ROOT, 'ship', 'tick.cjs'));
 const { buildBrief } = require(path.join(ROOT, 'ship', 'task-brief.cjs'));
 const { buildPackage, isValidRange } = require(path.join(ROOT, 'ship', 'review-package.cjs'));
-const { run, WORKFLOW } = require('./go-per-phase-golden.test.js');
+const { run, WORKFLOW } = require('./helpers/go-harness.js');
 
 const src = fs.readFileSync(WORKFLOW, 'utf8');
 

@@ -91,7 +91,7 @@ describe('auto-run handoff — go', () => {
     const hint = lines.find((l) => l.startsWith('argument-hint:'));
     assert.equal(
       hint,
-      'argument-hint: "[feature-name] [--auto] [--headless] [--profile <quick|standard|thorough>] [--fix-rounds <n>] [--build-mode <per-task|per-phase>]"'
+      'argument-hint: "[feature-name] [--auto] [--headless] [--profile <quick|standard|thorough>] [--fix-rounds <n>]"'
     );
     assert.doesNotMatch(hint, /--resume|--auto-run|--from-auto/);
     assert.doesNotMatch(go, /--resume\b/);
