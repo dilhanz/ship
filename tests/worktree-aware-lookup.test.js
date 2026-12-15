@@ -76,7 +76,7 @@ describe('worktree-aware lookup — the helper exists and mirrors resolve-profil
 // ---------------------------------------------------------------------------
 
 describe('worktree-aware lookup — three consumers call the helper', () => {
-  const consumers = ['skills/ledger/SKILL.md', 'skills/status/SKILL.md', 'skills/resume/SKILL.md'];
+  const consumers = ['skills/ledger/SKILL.md', 'skills/status/SKILL.md', 'skills/go/SKILL.md'];
 
   for (const rel of consumers) {
     it(`${rel} shells out to find-features.cjs`, () => {
@@ -111,22 +111,6 @@ describe('worktree-aware lookup — ledger', () => {
 
   it('forbids creating a second LEDGER.md in a linked worktree', () => {
     assert.match(c, /never create .*LEDGER\.md.* worktree/i, 'a second copy is a second ordering');
-  });
-});
-
-describe('worktree-aware lookup — resume', () => {
-  const rel = 'skills/resume/SKILL.md';
-  const c = readSrc(rel);
-
-  it('declares AskUserQuestion and EnterWorktree', () => {
-    const tools = allowedTools(rel);
-    assert.ok(/\bAskUserQuestion\b/.test(tools), 'the hop is offered, so the skill must be able to ask');
-    assert.ok(/\bEnterWorktree\b/.test(tools), 'and able to relocate the session on yes');
-  });
-
-  it('offers EnterWorktree and never enters automatically', () => {
-    assert.match(c, /EnterWorktree/, 'a feature in another worktree is entered through the tool, not by cd');
-    assert.match(c, /never enter automatically/i, 'relocating the session is a side effect a read-shaped command must ask about');
   });
 });
 

@@ -39,7 +39,7 @@ describe('v4 — removed pieces', () => {
   });
 
   it('qa-passed / qa-failed states are no longer documented', () => {
-    for (const f of ['CLAUDE.md', 'README.md', 'skills/resume/SKILL.md', 'skills/status/SKILL.md']) {
+    for (const f of ['CLAUDE.md', 'README.md', 'skills/go/SKILL.md', 'skills/status/SKILL.md']) {
       const c = readSrc(f);
       assert.ok(!c.includes('qa-passed'), `${f} must not mention qa-passed`);
       assert.ok(!c.includes('qa-failed'), `${f} must not mention qa-failed`);

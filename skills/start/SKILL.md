@@ -28,8 +28,8 @@ Start a new feature brainstorming session.
 
 4. Check if `.planning/features/{name}/CONTEXT.md` already exists:
    - If it exists and status is `done`, tell the user this feature is complete. Ask if they want to start a new related feature.
-   - If it exists and status is not `done`, tell the user this feature already exists and suggest `/ship:resume` instead.
-   - If the directory exists without a CONTEXT.md, it is left over from an abandoned brainstorm — `/ship:resume` cannot see it, so treat the slug as fresh and carry on.
+   - If it exists and status is not `done`, tell the user this feature already exists and suggest `/ship:go {name}` instead.
+   - If the directory exists without a CONTEXT.md, it is left over from an abandoned brainstorm — the feature lookup cannot see it, so treat the slug as fresh and carry on.
 
 5. Do not create the feature directory yet. Writing CONTEXT.md creates it, so a brainstorm abandoned before confirmation leaves nothing behind.
 
