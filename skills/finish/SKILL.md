@@ -53,7 +53,7 @@ If found:
   {list each INCONCLUSIVE criterion}
 
   Options:
-  1. Add runnable <verify> commands to PLAN.md for the inconclusive criteria, then re-run /ship:verify.
+  1. Add runnable <verify> commands to PLAN.md for the inconclusive criteria, set CONTEXT.md `status: built`, then re-run /ship:go to verify again.
   2. Override with: /ship:finish {name} --accept-inconclusive "reason for manual acceptance"
   ```
   Stop. Do not proceed to Prerequisites.

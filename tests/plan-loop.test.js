@@ -273,13 +273,6 @@ describe('plan loop — agent and skill wiring', () => {
     assert.ok(c.includes('REVISED') && c.includes('NEEDS_INPUT'), 'both statuses the schema enumerates');
   });
 
-  it('plan-verify delegates to the agent and keeps no inline reviewer checklist', () => {
-    const c = readSrc('skills/plan-verify/SKILL.md');
-    assert.ok(c.includes('ship-plan-reviewer'), 'the skill delegates to the agent');
-    assert.ok(!/Mechanical grounding/i.test(c), 'the checklist lives only in the agent now');
-    assert.ok(!/do not police document format/i.test(c), 'no duplicated prompt content');
-  });
-
   it('the go skill wires the plan workflow and branches on every status it can return', () => {
     const c = readSrc('skills/go/SKILL.md');
     assert.ok(c.includes('plan.workflow.js'), 'the planned row invokes the loop');

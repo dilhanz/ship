@@ -110,11 +110,6 @@ describe('v4 — go workflow wiring', () => {
     assert.ok(!c.includes('/ship:qa'), 'go skill must not reference the removed qa step');
   });
 
-  it('verify skill triggers on built and drops /review + QA shuttling', () => {
-    const c = readSrc('skills/verify/SKILL.md');
-    assert.ok(c.includes('status `built`'), 'verify should trigger on built');
-    assert.ok(!c.includes('QA Findings') && !c.includes('/review Findings'), 'verify must not pre-gather findings');
-  });
 });
 
 // ---------------------------------------------------------------------------

@@ -4,8 +4,8 @@
 // large plan dumped tens of thousands of characters into the builder's context
 // that every later turn then re-read.
 //
-// PLAN.md stays the progress record: scan-features, /ship:status, the manual
-// build skill, the reviewer and the go workflow's progress probe all read the
+// PLAN.md stays the progress record: scan-features, /ship:status, the
+// reviewer and the go workflow's progress probe all read the
 // `status="done" commit="…"` attributes this script writes, in exactly the
 // form a hand edit produced.
 //

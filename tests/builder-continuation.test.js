@@ -211,22 +211,3 @@ describe('builder agent — PARTIAL contract', () => {
     }
   });
 });
-
-describe('manual /ship:build — same continuation semantics', () => {
-  const skill = readSrc('skills/build/SKILL.md');
-
-  it('continues while the phase is progressing instead of a fixed retry count', () => {
-    assert.match(skill, /Auto-Continue While the Phase Is Progressing/);
-    assert.match(skill, /PARTIAL/);
-    assert.match(skill, /done-count did not increase/);
-  });
-
-  it('confirms progress from PLAN.md, not the builder self-report', () => {
-    assert.match(skill, /ground truth for progress, not the builder's self-report/);
-  });
-
-  it('reports partial progress when a phase is genuinely stuck', () => {
-    assert.match(skill, /## BUILDER EXHAUSTED/);
-    assert.match(skill, /Completed tasks are committed/);
-  });
-});

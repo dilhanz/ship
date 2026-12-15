@@ -210,7 +210,6 @@ describe('/ship:auto skill — run record, go, route, finish', () => {
 
   it('decides fix rounds, plan rounds and the ending through the helper', () => {
     assert.ok(route.includes('auto-run.cjs" verdict {name} {count}'));
-    assert.ok(route.includes('auto-run.cjs" bump {name} planRounds --cap 2'));
     assert.ok(stop.includes('auto-run.cjs" end {name}'));
   });
 
@@ -361,10 +360,10 @@ describe('/ship:auto — docs', () => {
     assert.match(section, /`gh pr create`/);
   });
 
-  it('there are 14 skill directories', () => {
+  it('there are 11 skill directories', () => {
     const skillDirs = fs
       .readdirSync(path.join(ROOT, 'skills'), { withFileTypes: true })
       .filter((e) => e.isDirectory() && fs.existsSync(path.join(ROOT, 'skills', e.name, 'SKILL.md')));
-    assert.equal(skillDirs.length, 14);
+    assert.equal(skillDirs.length, 11);
   });
 });

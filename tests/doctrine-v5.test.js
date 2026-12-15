@@ -56,11 +56,6 @@ describe('v5 — quotas removed', () => {
     assert.ok(!c.includes('never leave a choice'), 'plan must not forbid builder latitude');
   });
 
-  it('build skill has no orchestrator trust-but-verify re-run', () => {
-    assert.ok(!/trust-but-verify/i.test(readSrc('skills/build/SKILL.md')),
-      'build skill must not duplicate the reviewer verify re-run');
-  });
-
 });
 
 // ---------------------------------------------------------------------------
@@ -89,12 +84,6 @@ describe('v5 — outcome gates present', () => {
     assert.ok(c.includes('never silently'), 'builder must never silently substitute a planned contract');
   });
 
-  it('plan-verify delegates to a fresh-context reviewer and keeps the go contract', () => {
-    const c = readSrc('skills/plan-verify/SKILL.md');
-    assert.ok(c.includes('fresh-context'), 'plan-verify review runs in a fresh-context subagent');
-    assert.ok(c.includes('PLAN REVIEW COMPLETE'), 'plan-verify keeps the terminal block');
-    assert.ok(c.includes('NEEDS-REVISION'), 'plan-verify keeps the go-facing verdict string');
-  });
 });
 
 // ---------------------------------------------------------------------------

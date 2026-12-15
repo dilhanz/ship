@@ -17,7 +17,6 @@ const ROOT = path.join(__dirname, '..');
 const readSrc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 const agent = () => readSrc('agents/ship-verifier.md');
-const skill = () => readSrc('skills/verify/SKILL.md');
 const template = () => readSrc('ship/templates/VERIFY.md');
 
 /** The agent's Stage 3 section, up to the next top-level heading. */
@@ -37,16 +36,12 @@ describe('verify-checklist-gate: any Open bug fails the verify', () => {
     assert.match(s3, /no Open bug/);
   });
 
-  it('the skill states Open → FAIL for critical, high, and medium', () => {
-    assert.match(skill(), /Any Open bug \(critical, high, or medium\)/);
-  });
-
   it('the template states Open → FAIL', () => {
     assert.match(template(), /Any row with Status `Open` makes the Overall Status FAIL\./);
   });
 
   it('no file still says a low fails the verify', () => {
-    for (const [name, src] of [['agent', agent()], ['skill', skill()], ['template', template()]]) {
+    for (const [name, src] of [['agent', agent()], ['template', template()]]) {
       assert.ok(!/whatever its severity|at any severity|low included/.test(src),
         `${name} must not fail the verify on a low bug`);
     }
@@ -57,10 +52,6 @@ describe('verify-checklist-gate: any Open bug fails the verify', () => {
       'Stage 3 must not limit FAIL to critical/high bugs');
     assert.ok(!/Medium\/low bugs .* recommendations/.test(stage3()),
       'medium/low bugs must no longer be demoted to recommendations');
-    assert.ok(!skill().includes('Critical or high bugs'),
-      'the verify skill must not limit blocking to critical/high bugs');
-    assert.ok(!/reproduced\s+critical\/high one is a FAIL/.test(skill()),
-      'a reproduced carried finding fails at any severity');
   });
 
   it('FAIL writes one fix task per Open bug, not only critical/high ones', () => {
@@ -86,7 +77,6 @@ describe('verify-checklist-gate: a low bug is Left open', () => {
 
   it('a recorded carried low reproduces as Left open, a medium as Open', () => {
     assert.match(agent(), /a `medium` is an Open bug, a `low` is `Left open`/);
-    assert.match(skill(), /reproduced medium is an Open bug; a reproduced low is recorded as Left open/);
     assert.match(goSrc(), /a low is recorded as Left open and does not/);
   });
 

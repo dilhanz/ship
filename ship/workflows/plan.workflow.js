@@ -212,7 +212,7 @@ PLAN.md is your only writable artifact: never modify CONTEXT.md. A CRITICAL find
 //
 // Staleness is keyed on the PLAN.md content hash rather than the round number:
 // a replan always changes PLAN.md, so a scratch file from an earlier round (or
-// from a previous /ship:plan-verify run) fingerprints differently. A record
+// from a previous run) fingerprints differently. A record
 // that matches the current plan byte-for-byte is a valid review of that plan
 // no matter which run produced it.
 const salvagePlanReviewPrompt = (round, fullPrompt) => `Salvage a lost plan review result for feature: ${feature}
@@ -338,7 +338,7 @@ for (let round = 1; round <= MAX_PLAN_ROUNDS; round++) {
       feature, status: 'BLOCKED', blockedBy: 'reviewer', rounds: round, findings: priorCriticals, history,
       nextRoundOffset: roundOffset + labelShift + round,
       reason: 'the plan reviewer returned no result after retry — a plan is never approved without a completed review',
-      recommendation: `Run /ship:plan-verify ${feature} to review the plan once manually.`,
+      recommendation: `Re-run /ship:go ${feature}.`,
     }
   }
 
@@ -351,7 +351,7 @@ for (let round = 1; round <= MAX_PLAN_ROUNDS; round++) {
       feature, status: 'BLOCKED', blockedBy: 'reviewer', rounds: round, findings: priorCriticals, history,
       nextRoundOffset: roundOffset + labelShift + round,
       reason: 'the plan reviewer returned a result with no findings array — an incomplete review is never an approval',
-      recommendation: `Run /ship:plan-verify ${feature} to review the plan once manually.`,
+      recommendation: `Re-run /ship:go ${feature}.`,
     }
   }
 
@@ -387,7 +387,7 @@ for (let round = 1; round <= MAX_PLAN_ROUNDS; round++) {
       feature, status: 'UNRESOLVED', rounds: round, findings: criticals, history,
       nextRoundOffset: roundOffset + labelShift + round,
       reason: `${MAX_PLAN_ROUNDS} review round(s) spent with CRITICAL findings still open`,
-      recommendation: `Run /ship:plan ${feature} to rework the plan by hand, then /ship:plan-verify ${feature}.`,
+      recommendation: `Run /ship:plan ${feature} to rework the plan by hand, then /ship:go ${feature}.`,
     }
   }
 

@@ -32,8 +32,6 @@ const wf = () => readSrc('ship/workflows/go.workflow.js');
 const reviewer = () => readSrc('agents/ship-reviewer.md');
 const verifier = () => readSrc('agents/ship-verifier.md');
 const goSkill = () => readSrc('skills/go/SKILL.md');
-const buildSkill = () => readSrc('skills/build/SKILL.md');
-const verifySkill = () => readSrc('skills/verify/SKILL.md');
 const template = () => readSrc('ship/templates/VERIFY.md');
 
 // Same dry-run harness as tests/rearchitecture-v4.test.js.
@@ -123,7 +121,6 @@ describe('handoff — recorded findings reach the verifier', () => {
     const stage2b = verifier().split('### 2b')[1].split('### 2c')[0];
     assert.match(stage2b, /Recorded review findings come after the gates and before any discretionary test/);
     assert.match(stage2b, /recorded review findings \(uncapped\)/, 'the 2b order line must place them');
-    assert.match(verifySkill(), /Every finding marked recorded/);
     assert.match(goSkill(), /`recorded` findings/);
     assert.match(template(), /recorded medium\/low ones are located targets/);
   });
@@ -180,9 +177,6 @@ describe('handoff — re-review evidence', () => {
   it('both orchestrators write a round-2 block with the re-review evidence', () => {
     assert.match(goSkill(), /\(round 2\)`, with `Status: \{rereviewStatus\}`/);
     assert.match(goSkill(), /rereviewVerifyRuns/);
-    const b = buildSkill();
-    assert.match(b, /Check the re-review's evidence the same way as the review's/);
-    assert.match(b, /append a \*\*round-2 block\*\*/);
   });
 
   it('the reviewer contract says a re-review without evidence is no re-review', () => {
@@ -193,26 +187,6 @@ describe('handoff — re-review evidence', () => {
 // ---------------------------------------------------------------------------
 // 3 — the manual build path matches the workflow
 // ---------------------------------------------------------------------------
-
-describe('handoff — manual build path', () => {
-  it('branches on the findings, not the verdict', () => {
-    const gate = buildSkill().split('### 3.1 Review Gate')[1].split('**REVIEW.md format**')[0];
-    assert.match(gate, /Branch on the findings, not on `status`/);
-    assert.match(gate, /If the blocking set is non-empty/);
-    assert.ok(!/4\. \*\*If status is "APPROVED":\*\*/.test(gate),
-      'the status-keyed APPROVED branch must be gone');
-  });
-
-  it('salvages the scratch record before declaring a review skipped', () => {
-    const gate = buildSkill().split('### 3.1 Review Gate')[1].split('**REVIEW.md format**')[0];
-    assert.ok(!/do NOT retry/.test(gate), 'the blanket no-retry rule must be gone');
-    assert.match(gate, /\.review-scratch\/phase-\{id\}\.json/);
-    assert.match(gate, /`stage` is `complete`, adopt/);
-    assert.match(gate, /verify-only/);
-    assert.match(gate, /A broken reviewer must never block a working build/,
-      'the skip path must still exist once salvage is exhausted');
-  });
-});
 
 // ---------------------------------------------------------------------------
 // 4 — Step 1b neighbouring tests and the baseline check

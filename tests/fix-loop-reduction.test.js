@@ -28,7 +28,6 @@ const reviewer = () => readSrc('agents/ship-reviewer.md');
 const verifier = () => readSrc('agents/ship-verifier.md');
 const builder = () => readSrc('agents/ship-builder.md');
 const goSkill = () => readSrc('skills/go/SKILL.md');
-const buildSkill = () => readSrc('skills/build/SKILL.md');
 const template = () => readSrc('ship/templates/VERIFY.md');
 
 // Same dry-run harness as tests/review-gate-handoff.test.js.
@@ -186,7 +185,6 @@ describe('fix loop — fixes cover the defect class, not one site', () => {
     assert.match(verifier(), /\*\*One bug per defect class\.\*\*/);
     assert.match(verifier(), /re-run the pattern search for each bug the previous round fixed/);
     assert.match(builder(), /covers the finding's whole defect class/);
-    assert.match(buildSkill(), /Fix the defect class, not the instance/);
     assert.match(goSkill(), /naming every `sites` entry and the `pattern`/);
     assert.match(template(), /One row per defect class, not per call site/);
   });
@@ -286,7 +284,4 @@ describe('fix loop — the verify checklist moves left', () => {
     assert.match(r, /or a medium with `"reproduced": true`/, 'NEEDS_FIXES definition');
   });
 
-  it('the manual build path gates on the same set as the workflow', () => {
-    assert.match(buildSkill(), /plus every medium marked `"reproduced": true`/);
-  });
 });

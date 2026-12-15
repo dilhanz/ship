@@ -130,14 +130,13 @@ Read CONTEXT.md `status` and what go (or finish) just reported. Take the first r
 
 - **Stopped** → **Stop report**. This covers a plan loop `STUCK`, `UNRESOLVED` or `BLOCKED`, a third `NEEDS_INPUT`, a builder stop of any kind, a null verdict, and a finish stop. It is checked first because a finish stop leaves the status at `done`.
 - **`done`** → **Finish**.
-- **`plan-verified` after a verify FAIL** (a downgraded verdict included) → count the failing set: FAIL acceptance criteria, bugs above `low`, FAIL checklist rows, and a FAIL trial merge. Take them from the workflow `verdict`, or count them from VERIFY.md in manual mode. Then:
+- **`plan-verified` after a verify FAIL** (a downgraded verdict included) → count the failing set: FAIL acceptance criteria, bugs above `low`, FAIL checklist rows, and a FAIL trial merge. Take them from the workflow `verdict`. Then:
 
   ```bash
   node "${CLAUDE_PLUGIN_ROOT}/ship/auto-run.cjs" verdict {name} {count}
   ```
 
   `next: fix-round` → **Run go** again (it builds the pending fix phase and verifies again). `next: stop` → **Stop report** with its `reason` and `trend`. A second call for the same VERIFY.md returns the same decision with `repeated: true` and spends nothing, so re-entering this row after a compaction is safe.
-- **`planned` after a manual-mode `NEEDS-REVISION`** → run `node "${CLAUDE_PLUGIN_ROOT}/ship/auto-run.cjs" bump {name} planRounds --cap 2`. `allowed: true` → invoke `ship:plan` with args `{name}` (its replan mode, no questions), then **Run go**. Otherwise → **Stop report**.
 - **More to do, nothing stopped** → run `node "${CLAUDE_PLUGIN_ROOT}/ship/auto-run.cjs" bump {name} continueRounds --cap 5`. `allowed: true` → **Run go** again; otherwise → **Stop report** (go keeps ending with neither progress nor a stop). This is `plan-verified` with no verify verdict yet (a plan just approved, such as a plan-loop result reconciled after a compaction), or `building` or `built` with no stop reported.
 - **Anything else** → **Stop report**.
 
@@ -170,7 +169,7 @@ Push nothing and open no PR. Run `node "${CLAUDE_PLUGIN_ROOT}/ship/auto-run.cjs"
    Reason: {what stopped the run}
    Status: {status left in CONTEXT.md}
    [If any fix round ran:] Fix rounds: {used} of {budget} — failing set {trend}
-   [If go named one:] Unblock: {the manual step go recommended}
+   [If go named one:] Unblock: {the step go recommended}
    Nothing was pushed and no PR was opened.
    Resume: /ship:auto {name}
    ```

@@ -54,11 +54,11 @@ Show the status of all features with progress details.
    ```
 
    **Next step** based on status:
-   - `brainstormed` → "Next: `/ship:plan` to create the implementation plan"
-   - `planned` → "Next: `/ship:plan-verify` to verify the plan against the codebase"
-   - `plan-verified` → "Next: `/ship:build` to start building"
-   - `building` → "Next: `/ship:build` to continue building (or `/ship:resume` in a new session)"
-   - `built` → "Next: `/ship:verify` to verify acceptance criteria and hunt bugs"
+   - `brainstormed` → "Next: `/ship:go` to plan, build and verify (or `/ship:plan` to write the plan only)"
+   - `planned` → "Next: `/ship:go` to review the plan against the codebase, then build"
+   - `plan-verified` → "Next: `/ship:go` to start building"
+   - `building` → "Next: `/ship:go` to continue building (or `/ship:resume` in a new session)"
+   - `built` → "Next: `/ship:go` to verify acceptance criteria and hunt bugs"
    - `done` → "Feature complete! Start something new with `/ship:start`"
 
    When the active feature is not `here`, append " (in worktree `{path}` — `/ship:resume {name}` offers to enter it)" to the next-step line — the command must run where the feature lives.

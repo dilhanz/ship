@@ -1205,8 +1205,7 @@ for (let i = 0; i < phases.length; i++) {
 // fix round, on the stated grounds that the verifier is the backstop. That only
 // holds if the verifier is told what to catch. It cannot read this run's
 // REVIEW.md — the go skill persists that after this workflow returns — so the
-// findings travel in the prompt. (On the manual /ship:verify path REVIEW.md is
-// already on disk, which is why the verifier reads it there.)
+// findings travel in the prompt.
 const carried = completed.flatMap((p) =>
   (p.unresolved || []).map((f) => {
     const origin = (p.introducedByFix || []).includes(f) ? ' (introduced by the fix round)' : ''

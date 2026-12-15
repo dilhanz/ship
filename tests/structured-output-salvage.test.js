@@ -209,18 +209,6 @@ describe('salvage retry — verifier', () => {
       'an unescaped ${CLAUDE_PLUGIN_ROOT} would crash the build spine at prompt-build time');
   });
 
-  it('the manual verify path clears the scratch record too', () => {
-    // go §6.3 covers the go path and the build skill's cleanup runs before
-    // verify, so /ship:verify was leaving verify.json behind for a later run
-    // to salvage from a different build.
-    const c = readSrc('skills/verify/SKILL.md');
-    assert.ok(/## Clean Up the Scratch Record/.test(c),
-      '/ship:verify must have its own cleanup step');
-    assert.ok(/delete `\.planning\/features\/\{name\}\/\.review-scratch\/`/i.test(c),
-      'the cleanup must name the directory it deletes');
-    assert.ok(/no result/i.test(c.slice(c.indexOf('## Clean Up the Scratch Record'))),
-      'the one exception — a verifier that returned nothing — must keep its record');
-  });
 });
 
 describe('salvage retry — go workflow wiring', () => {
@@ -467,7 +455,7 @@ describe('salvage retry — scratch cleanup', () => {
   });
 
   it('both orchestrators clear the scratch cache once findings are persisted', () => {
-    for (const f of ['skills/go/SKILL.md', 'skills/build/SKILL.md']) {
+    for (const f of ['skills/go/SKILL.md']) {
       const c = readSrc(f);
       assert.ok(c.includes('.review-scratch/'),
         `${f} must account for the reviewer's scratch cache`);

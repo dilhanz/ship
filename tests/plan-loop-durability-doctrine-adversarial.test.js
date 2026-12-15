@@ -92,14 +92,6 @@ describe('plan-loop durability doctrine adversarial — go skill', () => {
 });
 
 describe('plan-loop durability doctrine adversarial — plan-verify, plan, agents, docs', () => {
-  it('plan-verify restricts Bash to git hash-object in prose', () => {
-    const c = readSrc('skills/plan-verify/SKILL.md');
-    const section = c.slice(c.indexOf('### Reviewer failure'), c.indexOf('## Write Results'));
-    assert.match(section, /the only Bash use this skill makes/);
-    assert.match(section, /adopted from the reviewer's scratch record/);
-    assert.match(section, /`complete` false — report the failure to the user and stop/);
-  });
-
   it('/ship:plan hooks replan mode into Step 7, the display, and What NOT to Do', () => {
     const c = readSrc('skills/plan/SKILL.md');
     const step7 = c.slice(c.indexOf('### Step 7'), c.indexOf('### Step 8'));
