@@ -404,15 +404,6 @@ describe('plan-loop durability — doctrine', () => {
     assert.match(cleanupPara, /replan-round-/, 'cleanup must cover the replanner records too');
   });
 
-  it('plan-verify adopts the reviewer record on its second failure, never approving without one', () => {
-    const c = readSrc('skills/plan-verify/SKILL.md');
-    for (const phrase of ['plan-round-1.json', 'plan_hash', 'git hash-object', 'never approve']) {
-      assert.ok(c.includes(phrase), `plan-verify fallback must mention ${phrase}`);
-    }
-    const tools = /^allowed-tools:\s*(.+)$/m.exec(c.split('---')[1])[1];
-    assert.match(tools, /\bBash\b/, 'git hash-object needs Bash in allowed-tools');
-  });
-
   it('/ship:plan carries a surgical replan mode', () => {
     const c = readSrc('skills/plan/SKILL.md');
     assert.ok(c.includes('## Replan Mode'), 'the mode must be a findable section');
@@ -421,7 +412,7 @@ describe('plan-loop durability — doctrine', () => {
       assert.ok(mode.includes(phrase), `replan mode must mention ${phrase}`);
     }
     assert.match(mode, /required inputs/i, 'open findings are the input, not noise');
-    for (const verdict of ['STUCK', 'UNRESOLVED', 'BLOCKED', 'NEEDS-REVISION']) {
+    for (const verdict of ['STUCK', 'UNRESOLVED', 'BLOCKED']) {
       assert.ok(mode.includes(verdict), `detection must list ${verdict}`);
     }
   });

@@ -27,7 +27,6 @@ const readSrc = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
 const planSkill = () => readSrc('skills/plan/SKILL.md');
 const planReviewer = () => readSrc('agents/ship-plan-reviewer.md');
 const goSkill = () => readSrc('skills/go/SKILL.md');
-const planVerify = () => readSrc('skills/plan-verify/SKILL.md');
 
 /** Text from `start` up to the next line matching `end` (or EOF). */
 function section(text, start, end) {
@@ -41,7 +40,6 @@ function section(text, start, end) {
 describe('planning-handoffs: plan-review warnings get a disposition', () => {
   const sources = [
     ['skills/go/SKILL.md', () => section(goSkill(), '### Apply the warnings', /^## /m)],
-    ['skills/plan-verify/SKILL.md', () => section(planVerify(), '**Apply the warnings.**', /^#### /m)],
   ];
 
   for (const [name, read] of sources) {
@@ -81,7 +79,6 @@ describe('planning-handoffs: plan-review warnings get a disposition', () => {
     assert.match(s, /does not stop the run/);
     const gate = section(goSkill(), '## 3. Plan Approval Gate', /^## /m);
     assert.match(gate, /every warning marked `Needs the user` in full/);
-    assert.match(planVerify(), /One line per warning marked `Needs the user`/);
   });
 });
 

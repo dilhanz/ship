@@ -38,10 +38,10 @@ Resume work on a feature.
 | Status | Action |
 |--------|--------|
 | `brainstormed` | Run `/ship:plan` |
-| `planned` | Run `/ship:plan-verify` |
-| `plan-verified` | Run `/ship:build` |
-| `building` | Run `/ship:build` (will resume from last completed task) |
-| `built` | Run `/ship:verify` |
+| `planned` | Run `/ship:go` (reviews the plan, then builds) |
+| `plan-verified` | Run `/ship:go` |
+| `building` | Run `/ship:go` (resumes from the last completed task) |
+| `built` | Run `/ship:go` (goes straight to verify) |
 | `done` | Tell the user this feature is complete |
 
 5. Tell the user what you found and what the next step is, then invoke the appropriate command.

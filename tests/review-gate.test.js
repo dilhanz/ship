@@ -34,7 +34,6 @@ const wf = () => readSrc('ship/workflows/go.workflow.js');
 const reviewer = () => readSrc('agents/ship-reviewer.md');
 const verifier = () => readSrc('agents/ship-verifier.md');
 const goSkill = () => readSrc('skills/go/SKILL.md');
-const buildSkill = () => readSrc('skills/build/SKILL.md');
 
 // ---------------------------------------------------------------------------
 // 1 — REVIEW.md is read, not just written
@@ -85,11 +84,6 @@ describe('review gate — unresolved findings reach the verifier', () => {
       'the comment must explain why the prompt, not REVIEW.md, is the handoff on this path');
   });
 
-  it('the manual verify skill points the verifier at REVIEW.md too', () => {
-    assert.ok(readSrc('skills/verify/SKILL.md').includes('REVIEW.md'),
-      '/ship:verify must tell the verifier to read REVIEW.md — on that path it is already on disk');
-  });
-
   it('go reconciles the verdict against the findings it carried', () => {
     assert.ok(/Carried Review Findings/.test(goSkill()),
       'go must cross-check that VERIFY.md accounted for each unresolved finding');
@@ -119,13 +113,6 @@ describe('review gate — empty fix round', () => {
       'with no re-review the blocking findings must carry through as unresolved');
   });
 
-  it('the manual build path guards the same way', () => {
-    const c = buildSkill();
-    assert.ok(/no commits/.test(c) && /skip the re-review/i.test(c),
-      'the build skill must skip its re-review when the fix builder committed nothing');
-    assert.ok(/worse than sending none/.test(c),
-      'the build skill should record why an empty-diff re-review is worse than no re-review');
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -167,12 +154,10 @@ describe('review gate — review evidence', () => {
   it('both orchestrators surface an unsubstantiated verdict', () => {
     assert.ok(/unsubstantiated/.test(wf()),
       'the workflow must flag a review that re-ran nothing and read nothing');
-    assert.ok(/unsubstantiated/.test(buildSkill()),
-      'the build skill must flag the same case');
   });
 
   it('REVIEW.md records the evidence counts per phase', () => {
-    for (const [f, c] of [['skills/build/SKILL.md', buildSkill()], ['skills/go/SKILL.md', goSkill()]]) {
+    for (const [f, c] of [['skills/go/SKILL.md', goSkill()]]) {
       assert.ok(/Verify: \{N\} re-run|Verify: \{N\} re-run/.test(c),
         `${f} must write the verify re-run counts into REVIEW.md`);
       assert.ok(/Reviewed: \{M\} file/.test(c),
@@ -228,12 +213,6 @@ describe('review gate — re-review scope', () => {
       'introducedByFix must be derived from the surviving critical/high findings');
   });
 
-  it('the manual path asks for both jobs too', () => {
-    const c = buildSkill();
-    assert.ok(/new_issue/.test(c), 'the build skill re-review must ask for new_issue flagging');
-    assert.ok(/new \(round 2\)/.test(c),
-      'REVIEW.md needs a marker distinguishing fix-introduced findings from leftovers');
-  });
 });
 
 // ---------------------------------------------------------------------------

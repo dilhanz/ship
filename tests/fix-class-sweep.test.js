@@ -27,7 +27,6 @@ const readSrc = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
 const wf = () => readSrc('ship/workflows/go.workflow.js');
 const reviewer = () => readSrc('agents/ship-reviewer.md');
 const goSkill = () => readSrc('skills/go/SKILL.md');
-const buildSkill = () => readSrc('skills/build/SKILL.md');
 const readme = () => readSrc('README.md');
 
 // Same dry-run harness as tests/fix-loop-reduction.test.js.
@@ -140,7 +139,6 @@ describe('fix-class sweep — the sweep rule reaches the fix phase up front', ()
     });
     assert.match(prompts['rereview:fix-2'], /finding tagged fix-class, search this feature's changed files \(`git diff --name-only \$\(git merge-base/);
     assert.match(reviewer(), /for a fix-class finding, the feature's changed files/);
-    assert.match(buildSkill(), /for a `fix_class` finding, the feature's changed files since the merge-base/);
   });
 
   it('the reviewer can derive the feature-wide file set itself on the manual path (PR #50 review)', () => {
@@ -162,7 +160,6 @@ describe('fix-class sweep — the sweep rule reaches the fix phase up front', ()
   });
 
   it('both orchestrators agree on what gates a phase', () => {
-    assert.match(buildSkill(), /every finding of any severity marked `"fix_class": true`/);
     assert.match(goSkill(), /any finding with `fix_class: true`/);
   });
 });

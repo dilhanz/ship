@@ -64,15 +64,6 @@ describe('v5 wiring — residual scaffolding gone', () => {
     assert.match(start, /directory exists without a CONTEXT\.md/, 'a leftover empty directory is treated as fresh');
   });
 
-  it('plan-verify no longer format-polices the plan document', () => {
-    const c = readSrc('skills/plan-verify/SKILL.md');
-    assert.ok(!/Exploration Summary.*non-empty/i.test(c), 'the Exploration Summary non-empty check is removed');
-    // The review contract now lives in the agent; the skill only delegates to it.
-    assert.ok(/do not police document format/i.test(readSrc('agents/ship-plan-reviewer.md')),
-      'the plan reviewer agent forbids format policing');
-    assert.ok(c.includes('ship-plan-reviewer'), 'plan-verify delegates to the plan reviewer agent');
-  });
-
   it('plan self-checks are exactly 6.1 coverage map and 6.2 adversarial review', () => {
     const c = readSrc('skills/plan/SKILL.md');
     const headings = c.match(/#### 6\.\d+ — .*/g) || [];
@@ -88,30 +79,6 @@ describe('v5 wiring — residual scaffolding gone', () => {
 });
 
 describe('v5 wiring — cross-skill contracts hold', () => {
-  it('go routes on the plan-loop statuses while plan-verify keeps its verdict strings', () => {
-    const go = readSrc('skills/go/SKILL.md');
-    const pv = readSrc('skills/plan-verify/SKILL.md');
-    for (const s of ['APPROVED', 'NEEDS-REVISION']) {
-      assert.ok(pv.includes(s), `plan-verify still emits ${s}`);
-    }
-    // go now branches on the plan.workflow.js statuses, not the skill's verdict.
-    for (const s of ['APPROVED', 'NEEDS_INPUT', 'STUCK', 'UNRESOLVED', 'BLOCKED']) {
-      assert.ok(go.includes(s), `go skill routes on ${s}`);
-    }
-    assert.ok(pv.includes('## PLAN REVIEW COMPLETE'), 'plan-verify keeps the terminal block heading');
-    assert.ok(pv.includes('**Status:** APPROVED'), 'PLAN.md append keeps the APPROVED branch verbatim');
-    assert.ok(pv.includes('**Status:** NEEDS-REVISION'), 'PLAN.md append keeps the NEEDS-REVISION branch verbatim');
-    assert.ok(pv.includes('status: plan-verified'), 'plan-verify still advances the status machine on approval');
-  });
-
-  it('builder still emits every status the build skill handles', () => {
-    const builder = readSrc('agents/ship-builder.md');
-    const build = readSrc('skills/build/SKILL.md');
-    for (const s of ['COMPLETE', 'COMPLETE_WITH_CONCERNS', 'NEEDS_CONTEXT', 'CHECKPOINT']) {
-      assert.ok(builder.includes(`"${s}"`) || builder.includes(`**${s}**`), `builder defines ${s}`);
-      assert.ok(build.includes(`"${s}"`), `build skill handles ${s}`);
-    }
-  });
 });
 
 describe('v5 wiring — release integrity', () => {
@@ -119,18 +86,5 @@ describe('v5 wiring — release integrity', () => {
     const version = readSrc('ship/VERSION').trim();
     assert.ok(new RegExp(`^## ${version.replace(/\./g, '\\.')}$`, 'm').test(readSrc('CHANGELOG.md')),
       `CHANGELOG.md carries a ## ${version} heading`);
-  });
-});
-
-describe('v5 wiring — build skill step references resolve', () => {
-  it('every 3.1 reference points at an existing Review Gate heading', () => {
-    const c = readSrc('skills/build/SKILL.md');
-    assert.ok(c.includes('### 3.1 Review Gate'), 'the 3.1 Review Gate heading exists');
-    // Any referenced "N.M" sub-step must have a matching heading.
-    const refs = [...c.matchAll(/\((\d\.\d)\)/g)].map((m) => m[1]);
-    for (const ref of new Set(refs)) {
-      assert.ok(c.includes(`### ${ref} `), `reference (${ref}) resolves to a ### ${ref} heading`);
-    }
-    assert.ok(!c.includes('3.2'), 'no dangling reference to the removed 3.2 numbering');
   });
 });

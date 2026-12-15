@@ -970,7 +970,7 @@ const buildPhase = async (ph, label, task = null) => {
       : `builders stopped making progress after ${MAX_BUILD_ROUNDS} round(s) — turn budget exhausted with tasks still pending`,
     recommendation: endedOnTransport
       ? infraRecommendation
-      : `Run /ship:build ${feature} to continue this phase interactively, or split its remaining tasks into smaller ones with /ship:plan ${feature}.`,
+      : `Re-run /ship:go ${feature} to continue this phase, or split its remaining tasks into smaller ones with /ship:plan ${feature}.`,
     concerns: [...phaseConcerns],
     rounds: MAX_BUILD_ROUNDS,
   }
@@ -1205,8 +1205,7 @@ for (let i = 0; i < phases.length; i++) {
 // fix round, on the stated grounds that the verifier is the backstop. That only
 // holds if the verifier is told what to catch. It cannot read this run's
 // REVIEW.md — the go skill persists that after this workflow returns — so the
-// findings travel in the prompt. (On the manual /ship:verify path REVIEW.md is
-// already on disk, which is why the verifier reads it there.)
+// findings travel in the prompt.
 const carried = completed.flatMap((p) =>
   (p.unresolved || []).map((f) => {
     const origin = (p.introducedByFix || []).includes(f) ? ' (introduced by the fix round)' : ''

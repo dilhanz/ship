@@ -24,13 +24,13 @@ Before exploring, decide whether this is a fresh plan or a **replan**. Replan mo
 
 1. `.planning/features/{name}/PLAN.md` exists, **and**
 2. it contains a `## Plan Review` section, **and**
-3. that section's latest verdict is not approved — the last `**Status:**` line is `NEEDS-REVISION` (a `/ship:plan-verify` verdict), or the last `### Outcome — {status}` heading is `STUCK`, `UNRESOLVED`, or `BLOCKED` (a `/ship:go` plan-loop outcome).
+3. that section's latest verdict is not approved — the last `### Outcome — {status}` heading is `STUCK`, `UNRESOLVED`, or `BLOCKED` (a `/ship:go` plan-loop outcome).
 
 Anything else — no PLAN.md, no review section, or a last verdict of `APPROVED` — is a fresh plan: follow the steps below exactly as today.
 
 In replan mode, the open findings are the reason the skill was invoked, and the plan is revised around them rather than rewritten:
 
-- **Required inputs.** The open CRITICAL findings are the required inputs to this run: the `### Critical Issues` list (plan-verify), or the CRITICAL findings named by the last `### Round n` subsection and the outcome block's history (loop). Read each one and verify it against the code before acting on it — a finding can be wrong, and a disproved finding is recorded as such, not silently dropped.
+- **Required inputs.** The open CRITICAL findings are the required inputs to this run: the CRITICAL findings named by the last `### Round n` subsection and the outcome block's history. Read each one and verify it against the code before acting on it — a finding can be wrong, and a disproved finding is recorded as such, not silently dropped.
 - **Surgical edits only.** Keep every task id and **never renumber**. Leave tasks the findings do not name untouched. Revise only what a finding names — files, reference, action, verify, ordering — or add a new task with the next unused id when a finding calls for work no task covers. Exploration is scoped to the findings; do not re-explore the whole surface. Do not rewrite `## Exploration Summary` or `## Decisions` wholesale; append to `## Decisions` when a finding changes one.
 - **Preserve `## Plan Review` entirely** — every prior `### Round n`, `### Critical Issues`, and `### Outcome` block stays as written. Then append a new subsection at the end of the section:
 
@@ -193,7 +193,7 @@ For each task involving external boundaries (API endpoints, file I/O, DB operati
 
 Add mitigations to the relevant task's `<action>` if issues are found.
 
-Completeness, wiring, ordering, and phase-coherence judgments belong to the independent plan-verify reviewer. One hard rule stands regardless: every `<verify>` must be a runnable shell command — that rule lives in Step 5's task format, not this checklist.
+Completeness, wiring, ordering, and phase-coherence judgments belong to the independent plan reviewer. One hard rule stands regardless: every `<verify>` must be a runnable shell command — that rule lives in Step 5's task format, not this checklist.
 
 ### Step 7 — Write PLAN.md
 
@@ -265,7 +265,7 @@ Research: [done / skipped]
 
 [List each task name on its own line, grouped by phase if phased]
 
-Next: /ship:plan-verify
+Next: /ship:go
 ```
 
 ## What NOT to Do
