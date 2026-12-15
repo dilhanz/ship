@@ -117,6 +117,8 @@ A row holds a slug and a one-liner and nothing else. **Everything about a featur
 
 Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-verified` → `building` → `built` → `done`. Finished features move to `.planning/archive/`.
 
+Planning records are checked in by default: `/ship:finish` commits the archived record and the ledger row on the feature branch, so the pull request carries them. To keep them out of git, add `.planning/` to `.gitignore`; the archive then moves to the main checkout and nothing is committed.
+
 ## All commands
 
 | Command | What it does |

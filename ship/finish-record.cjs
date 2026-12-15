@@ -9,18 +9,19 @@
 // costs a turn. A skill step is now one plain
 // `node finish-record.cjs <command> <args>`.
 //
-// Two archive modes, chosen from git rather than configured:
+// Two archive modes, chosen from git rather than configured. Checking the
+// record in is the default; a repository opts out by ignoring `.planning/`.
 //
-// - **tracked** — `.planning/features/{slug}/` is in git. The archive happens
-//   inside the current branch: `git mv` to `.planning/archive/{slug}/`, the
-//   ledger row moves in this checkout's tracked `.planning/LEDGER.md`, and one
-//   commit records both, so the pull request carries the archive and the merge
-//   lands it on main. Moving the directory into the main checkout instead would
-//   leave an untracked archive copy beside the branch's tracked feature
-//   directory, to be reconciled by a separate commit on main.
-// - **untracked** — the record is not in git. The directory moves to the main
-//   worktree's `.planning/archive/` and the ledger row moves in the main
-//   worktree's `.planning/LEDGER.md`, exactly as before.
+// - **tracked** (default) — git does not ignore `.planning/features/{slug}/`.
+//   The archive happens inside the current branch: the record is staged if it
+//   was never committed, `git mv` takes it to `.planning/archive/{slug}/`, the
+//   ledger row moves in this checkout's `.planning/LEDGER.md`, and one commit
+//   records both, so the pull request carries the archive and the merge lands
+//   it on main.
+// - **untracked** (opt-in) — git ignores the record, or this is not a git
+//   repository. The directory moves to the main worktree's
+//   `.planning/archive/` and the ledger row moves in the main worktree's
+//   `.planning/LEDGER.md`. Nothing is committed.
 //
 // Either way `AUTO.json` (a /ship:go run record) is deleted first, and in
 // tracked mode also removed from the index, so it is never archived.
@@ -84,6 +85,21 @@ function topLevel(cwd) {
 function isTracked(cwd, rel) {
   try {
     return git(cwd, ['ls-files', '--', rel]) !== '';
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * True when git ignores `rel`. This is the opt-in for keeping planning
+ * records out of git: a repository that ignores `.planning/` gets the
+ * untracked archive, every other repository checks its records in.
+ * `git check-ignore` exits 1 for a path that is not ignored, which throws here.
+ */
+function isIgnored(cwd, rel) {
+  try {
+    execFileSync('git', ['check-ignore', '-q', '--', rel], { cwd, stdio: 'ignore' });
+    return true;
   } catch (e) {
     return false;
   }
@@ -192,6 +208,11 @@ function archiveTracked(slug, top) {
     return fail(`.planning/archive/${slug} already exists — nothing moved`);
   }
 
+  // Check-in is the default, so the record may never have been committed:
+  // stage it first, or `git mv` has nothing to move. Ignored files stay out.
+  const wasTracked = isTracked(top, fromRel);
+  git(top, ['add', '--', fromRel]);
+
   // The run record must not ride along: drop it from the index (it may have
   // been committed by a run) and from disk.
   git(top, ['rm', '-q', '--cached', '--ignore-unmatch', '--', ...AUTO_FILES.map((f) => `${fromRel}/${f}`)]);
@@ -203,11 +224,12 @@ function archiveTracked(slug, top) {
   // that travelled with the directory.
   git(top, ['add', '--', toRel]);
 
-  const paths = [fromRel, toRel];
+  // A path git has never seen cannot be named in the commit's pathspec.
+  const paths = wasTracked ? [fromRel, toRel] : [toRel];
   let ledger;
   let ledgerWarning = null;
   try {
-    if (isTracked(top, ledgerRel)) {
+    if (fs.existsSync(path.join(top, ledgerRel)) && !isIgnored(top, ledgerRel)) {
       ledger = closeLedgerRow(path.join(top, ledgerRel), slug);
       if (ledger === 'moved') {
         git(top, ['add', '--', ledgerRel]);
@@ -272,7 +294,8 @@ function archive(slug, opts) {
     if (!fs.existsSync(path.join(base, '.planning', 'features', slug))) {
       return fail(`.planning/features/${slug} not found — nothing archived`);
     }
-    if (top && isTracked(top, path.posix.join('.planning', 'features', slug))) {
+    // Tracked is the default. Untracked is opt-in, by ignoring `.planning/`.
+    if (top && !isIgnored(top, path.posix.join('.planning', 'features', slug))) {
       return archiveTracked(slug, top);
     }
     return archiveUntracked(slug, base, top);

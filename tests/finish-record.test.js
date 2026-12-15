@@ -124,6 +124,53 @@ describe('finish-record archive — tracked .planning', () => {
   });
 });
 
+describe('finish-record archive — a record never committed is checked in by default', () => {
+  let repo;
+
+  beforeEach(() => {
+    repo = fs.mkdtempSync(path.join(os.tmpdir(), 'ship-finish-default-'));
+    git(repo, ['init', '-q', '-b', 'main']);
+    write(path.join(repo, 'README.md'), 'x\n');
+    git(repo, ['add', '--', 'README.md']);
+    git(repo, ['commit', '-q', '-m', 'init']);
+    git(repo, ['checkout', '-q', '-b', 'feature/foo']);
+  });
+
+  afterEach(() => {
+    fs.rmSync(repo, { recursive: true, force: true });
+  });
+
+  it('commits the archive and the ledger on the branch, without the run record', () => {
+    write(path.join(repo, '.planning', 'LEDGER.md'), LEDGER);
+    write(path.join(repo, '.planning', 'features', 'foo', 'CONTEXT.md'), CONTEXT);
+    write(path.join(repo, '.planning', 'features', 'foo', 'AUTO.json'), '{}\n');
+
+    const r = archive('foo', { cwd: repo });
+    assert.equal(r.ok, true, r.warning);
+    assert.equal(r.mode, 'tracked');
+    assert.equal(r.archived, '.planning/archive/foo');
+    assert.equal(r.ledger, 'moved');
+    const committed = git(repo, ['show', '--name-only', '--format=', 'HEAD']).split('\n').sort();
+    assert.deepEqual(committed, ['.planning/LEDGER.md', '.planning/archive/foo/CONTEXT.md']);
+    assert.ok(!fs.existsSync(path.join(repo, '.planning', 'features', 'foo')));
+    assert.equal(git(repo, ['status', '--porcelain']), '', 'nothing is left uncommitted');
+  });
+
+  it('ignoring .planning/ opts out: nothing is committed', () => {
+    write(path.join(repo, '.gitignore'), '.planning/\n');
+    git(repo, ['add', '--', '.gitignore']);
+    git(repo, ['commit', '-q', '-m', 'ignore planning']);
+    write(path.join(repo, '.planning', 'features', 'foo', 'CONTEXT.md'), CONTEXT);
+    const head = git(repo, ['rev-parse', 'HEAD']);
+
+    const r = archive('foo', { cwd: repo });
+    assert.equal(r.ok, true, r.warning);
+    assert.equal(r.mode, 'untracked');
+    assert.equal(r.commit, null);
+    assert.equal(git(repo, ['rev-parse', 'HEAD']), head);
+  });
+});
+
 describe('finish-record archive — untracked .planning', () => {
   let repo;
 
@@ -131,7 +178,8 @@ describe('finish-record archive — untracked .planning', () => {
     repo = fs.mkdtempSync(path.join(os.tmpdir(), 'ship-finish-untracked-'));
     git(repo, ['init', '-q', '-b', 'main']);
     write(path.join(repo, 'README.md'), 'x\n');
-    git(repo, ['add', '--', 'README.md']);
+    write(path.join(repo, '.gitignore'), '.planning/\n');
+    git(repo, ['add', '--', 'README.md', '.gitignore']);
     git(repo, ['commit', '-q', '-m', 'init']);
     write(path.join(repo, '.planning', 'LEDGER.md'), LEDGER);
   });
