@@ -98,8 +98,6 @@ If the feature involves unfamiliar technology, make up to 3 WebFetch calls.
 
 ### Step 4 — Make Decisions
 
-If CONTEXT.md contains a `## Chosen Architecture` section, use that approach as your architectural foundation.
-
 Document implementation decisions not already in CONTEXT.md. For each, note the rationale.
 
 **Settle every open question.** Each entry under CONTEXT.md `## Open Questions` gets one `## Decisions` line naming the question, the answer, and the rationale. A question you cannot settle from the code or CONTEXT.md goes to the user through the Post-Exploration Clarifying Questions step — it never enters the plan as an open item.

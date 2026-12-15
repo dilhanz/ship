@@ -13,7 +13,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const { run, WORKFLOW } = require('./go-per-phase-golden.test.js');
+const { run, WORKFLOW } = require('./helpers/go-harness.js');
 
 const src = fs.readFileSync(WORKFLOW, 'utf8');
 const ROOT = '/opt/ship-root';

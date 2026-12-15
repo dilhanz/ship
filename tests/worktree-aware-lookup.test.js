@@ -183,13 +183,12 @@ describe('worktree-aware lookup — hooks stay per-lane', () => {
 });
 
 describe('worktree-aware lookup — the three-writers boundary holds', () => {
-  it('no skill or agent outside start/ledger/finish/help mentions LEDGER.md', () => {
+  it('no skill or agent outside start/ledger/finish mentions LEDGER.md', () => {
     const roots = ['skills', 'agents'];
     const allowed = new Set([
       'skills/ledger/SKILL.md',
       'skills/start/SKILL.md',
       'skills/finish/SKILL.md',
-      'skills/help/SKILL.md', // names the command; does not write the file
     ]);
     for (const root of roots) {
       const dir = path.join(repoRoot, root);
@@ -208,10 +207,7 @@ describe('worktree-aware lookup — the three-writers boundary holds', () => {
   });
 });
 
-describe('worktree-aware lookup — CLAUDE.md documents the helper', () => {
-  it('CLAUDE.md names ship/find-features.cjs', () => {
-    assert.match(readSrc('CLAUDE.md'), /ship\/find-features\.cjs/, 'the Supporting Files block is the map of ship/');
-  });
+describe('worktree-aware lookup — release notes', () => {
 
   it('the CHANGELOG has the 5.22.0 section', () => {
     assert.match(readSrc('CHANGELOG.md'), /^## 5\.22\.0/m, 'the release workflow extracts this section as the release notes');

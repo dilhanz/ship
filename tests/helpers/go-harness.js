@@ -1,29 +1,16 @@
 /**
- * The per-phase build path is pinned byte for byte.
+ * Shared harness for the go.workflow.js tests.
  *
- * `buildMode: 'per-phase'` is the rollback knob for the per-task builder: it
- * must reproduce exactly the builder, probe, review, fix, re-review, sync and
- * verify prompts the workflow sent before per-task dispatch existed. The
- * fixture under tests/fixtures/ was captured from the base commit (ec12c3c)
- * and is compared here against the current script, in two arg shapes:
- *   (i)  today's args — no buildMode, no task lists;
- *   (ii) buildMode 'per-phase' with every phase carrying a task list, which
- *        proves the knob overrides the task list.
- *
- * Regenerate (only when a deliberate per-phase prompt change lands):
- *   git show ec12c3c:ship/workflows/go.workflow.js > "$TMPDIR/go-base.js"
- *   SHIP_GOLDEN_WRITE="$TMPDIR/go-base.js" node --test tests/go-per-phase-golden.test.js
- *
- * The model is deliberately excluded from the fixture: the base commit named
- * none, and tests/go-agent-models.test.js owns that contract.
+ * `run` executes the workflow script the way the engine does, with a stub
+ * `agent()` that records every call and answers from a label-keyed resolver.
+ * SCENARIOS are phases without task lists, so they drive the one-builder-per-
+ * phase path the workflow takes when a phase carries no task list.
  */
 
-const fs = require('node:fs');
 const path = require('node:path');
 
-const repoRoot = path.resolve(__dirname, '..');
+const repoRoot = path.resolve(__dirname, '..', '..');
 const WORKFLOW = path.join(repoRoot, 'ship', 'workflows', 'go.workflow.js');
-const FIXTURE = path.join(repoRoot, 'tests', 'fixtures', 'go-per-phase-prompts.json');
 
 // Mirror the engine: run the script body in an async fn with the globals
 // injected. `resolve(label, prompt)` returns the agent's result, or a function
@@ -73,7 +60,7 @@ const MEDIUM = { severity: 'medium', file: 'b.js', description: 'off by one' };
 const ONE = [{ id: '1', name: 'one' }];
 const TWO = [{ id: '1', name: 'one' }, { id: '2', name: 'two' }];
 
-// Each scenario: base args (shape i) and a label-keyed resolver.
+// Each scenario: base args and a label-keyed resolver.
 const SCENARIOS = [
   {
     name: 'complete-approved-pass',
@@ -158,59 +145,6 @@ const SCENARIOS = [
   },
 ];
 
-// Shape (i): today's args.
 const shapeToday = (args) => ({ feature: FEATURE, ...args });
 
-// Shape (ii): the rollback knob set, with every phase carrying a task list.
-const shapePerPhase = (args) => ({
-  feature: FEATURE,
-  ...args,
-  buildMode: 'per-phase',
-  phases: args.phases.map((ph) => ({
-    ...ph,
-    tasks: [{ id: `${ph.id}1`, name: 'first', docsOnly: false }, { id: `${ph.id}2`, name: 'notes', docsOnly: true }],
-  })),
-});
-
-async function collectAll(src, shape) {
-  const out = {};
-  for (const s of SCENARIOS) out[s.name] = await collect(src, shape(s.args), s.resolve);
-  return out;
-}
-
-module.exports = { run, collect, SCENARIOS, shapeToday, shapePerPhase, WORKFLOW, FEATURE };
-
-if (require.main === module) {
-  const { describe, it } = require('node:test');
-  const assert = require('node:assert/strict');
-
-  if (process.env.SHIP_GOLDEN_WRITE) {
-    describe('golden fixture — write mode', () => {
-      it(`captures every scenario from ${process.env.SHIP_GOLDEN_WRITE}`, async () => {
-        const src = fs.readFileSync(process.env.SHIP_GOLDEN_WRITE, 'utf8');
-        const out = await collectAll(src, shapeToday);
-        fs.mkdirSync(path.dirname(FIXTURE), { recursive: true });
-        fs.writeFileSync(FIXTURE, `${JSON.stringify(out, null, 2)}\n`);
-      });
-    });
-  } else {
-    describe('go workflow — per-phase prompts match the golden fixture', () => {
-      const fixture = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
-      const src = fs.readFileSync(WORKFLOW, 'utf8');
-
-      it('the fixture covers every scenario', () => {
-        assert.deepEqual(Object.keys(fixture).sort(), SCENARIOS.map((s) => s.name).sort());
-        for (const s of SCENARIOS) assert.ok(fixture[s.name].length > 0, `${s.name} recorded no calls`);
-      });
-
-      for (const s of SCENARIOS) {
-        it(`${s.name}: today's args reproduce the fixture`, async () => {
-          assert.deepEqual(await collect(src, shapeToday(s.args), s.resolve), fixture[s.name]);
-        });
-        it(`${s.name}: buildMode per-phase with task lists reproduces the fixture`, async () => {
-          assert.deepEqual(await collect(src, shapePerPhase(s.args), s.resolve), fixture[s.name]);
-        });
-      }
-    });
-  }
-}
+module.exports = { run, collect, SCENARIOS, shapeToday, WORKFLOW, FEATURE };

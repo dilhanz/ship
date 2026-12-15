@@ -9,15 +9,14 @@ export const meta = {
 
 // args: { feature: string, phases: [{ id, name }], keyFileContext?: string,
 //         profile?: string, reviewGate?: boolean, verifyDepth?: string, maxBuildRounds?: number,
-//         syncMain?: boolean, buildMode?: 'per-task' | 'per-phase', shipRoot?: string }
+//         syncMain?: boolean, shipRoot?: string }
 // `phases` is the list of pending phases the go skill extracted from PLAN.md, in order.
 // A flat (unphased) plan is passed as a single pseudo-phase { id: 'all', name: 'all' }.
 // A phase may carry `tasks: [{ id, name, docsOnly }]` — its pending tasks, from
-// ship/plan-tasks.cjs. With a non-empty task list and buildMode not 'per-phase',
+// ship/plan-tasks.cjs. With a non-empty task list
 // the phase is built by one fresh builder per task, each fed a brief file it
 // generates with ship/task-brief.cjs and ticked done with ship/tick.cjs. A phase
 // without a task list builds exactly as before (one builder for the phase).
-// `buildMode: 'per-phase'` is the rollback knob: it ignores every task list.
 // `shipRoot` is the absolute plugin root the script paths hang off; absent, the
 // literal \${CLAUDE_PLUGIN_ROOT} is written into prompts for the agent's shell.
 // The policy knobs arrive pre-resolved from the go skill's profile resolution;
@@ -79,11 +78,6 @@ const verifyDepth = (parsedArgs && parsedArgs.verifyDepth) === 'criteria-only' ?
 // resolves for a few thousand tokens. The go skill always passes it; absent
 // means the previous behavior, like every other knob here.
 const syncMain = !!(parsedArgs && (parsedArgs.syncMain === true || parsedArgs.syncMain === 'true'))
-
-// 'per-phase' only on an exact match — anything else, absent included, is the
-// per-task default. Whether a phase actually runs per task also needs a task
-// list on it (see the build loop).
-const buildMode = (parsedArgs && parsedArgs.buildMode) === 'per-phase' ? 'per-phase' : 'per-task'
 
 // Escaped even in a plain string: tests/structured-output-salvage.test.js bans
 // any bare plugin-root reference, since one inside a template literal throws.
@@ -1047,7 +1041,7 @@ for (let i = 0; i < phases.length; i++) {
 
   // Per task only when the knob allows it AND the go skill handed us the
   // phase's task list; anything else is the per-phase build, unchanged.
-  const perTask = buildMode !== 'per-phase' && Array.isArray(ph.tasks) && ph.tasks.length > 0
+  const perTask = Array.isArray(ph.tasks) && ph.tasks.length > 0
   const build = perTask ? await buildPhaseByTask(ph, label) : await buildPhase(ph, label)
 
   if (!build || build.status === 'EXHAUSTED' || build.status === 'NEEDS_CONTEXT' || build.status === 'CHECKPOINT' || build.status === 'INFRASTRUCTURE') {

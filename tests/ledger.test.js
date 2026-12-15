@@ -150,7 +150,6 @@ describe('ledger — exactly three writers', () => {
       'skills/ledger/SKILL.md',
       'skills/start/SKILL.md',
       'skills/finish/SKILL.md',
-      'skills/help/SKILL.md', // names the command; does not write the file
     ]);
     for (const root of roots) {
       const dir = path.join(repoRoot, root);
@@ -235,11 +234,11 @@ describe('5.20.0 — the PM layer is gone and stays gone', () => {
     assert.ok(!agents.includes('ship-pm.md'), 'the PM agent is gone');
   });
 
-  it('the hook registration drops pm-sync-nudge but keeps the other four', () => {
+  it('the hook registration drops pm-sync-nudge but keeps the other three', () => {
     const hooks = JSON.parse(readSrc('hooks/hooks.json'));
     const commands = JSON.stringify(hooks);
     assert.ok(!/pm-sync-nudge/.test(commands), 'the nudge hook is unregistered');
-    for (const h of ['guide.cjs', 'context-monitor.cjs', 'safety-gate.cjs', 'post-compact.cjs', 'statusline.cjs']) {
+    for (const h of ['guide.cjs', 'safety-gate.cjs', 'post-compact.cjs']) {
       assert.ok(commands.includes(h), `${h} must still be registered`);
     }
   });

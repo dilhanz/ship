@@ -5,12 +5,6 @@
         "hooks": [{ "type": "command", "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/guide.cjs" }]
       }
     ],
-    "PostToolUse": [
-      {
-        "matcher": "Write|Edit|Bash|Agent",
-        "hooks": [{ "type": "command", "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/context-monitor.cjs" }]
-      }
-    ],
     "PreToolUse": [
       {
         "matcher": "Bash",
@@ -22,9 +16,5 @@
         "hooks": [{ "type": "command", "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/post-compact.cjs" }]
       }
     ]
-  },
-  "statusLine": {
-    "type": "command",
-    "command": "node ${CLAUDE_PLUGIN_ROOT}/hooks/statusline.cjs"
   }
 }

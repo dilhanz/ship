@@ -128,7 +128,6 @@ Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-v
 | `/ship:go [--auto]` | Auto-run everything from plan to verify |
 | `/ship:auto "idea"` | Brainstorm, then everything through to a pull request, with no further prompts |
 | `/ship:ledger [verb]` | Show or reorder the planned-feature ledger |
-| `/ship:design` | Compare 2–3 architecture approaches before planning (optional) |
 | `/ship:plan` | Plan tasks manually → PLAN.md |
 | `/ship:plan-verify` | Single-shot independent plan review |
 | `/ship:build` | Build manually, phase by phase, with the review gate |
@@ -136,7 +135,6 @@ Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-v
 | `/ship:finish` | PR / merge / keep, then archive the feature |
 | `/ship:status` | All features and where they stand |
 | `/ship:resume` | Pick up where you left off |
-| `/ship:help` | Full command reference |
 
 ## Under the hood
 
@@ -144,19 +142,4 @@ Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-v
 
 **Three reference skills** preloaded into agents: `deviation-rules` (what to do when reality diverges from the plan), `git-commits` (atomic commit discipline), and `tdd` (RED-GREEN-REFACTOR when tasks are test-backed).
 
-**Hooks** keep sessions honest: Ship awareness is injected at session start and after context compaction, `git add .` is blocked to enforce atomic commits, and context-usage warnings fire before the window fills.
-
-**Status line** (optional) — model, current task, context bar, session cost. The plugin system can't register it automatically, so add to `~/.claude/settings.json`:
-
-```json
-{
-  "statusLine": {
-    "type": "command",
-    "command": "node ~/.claude/plugins/marketplaces/dilhanz-ship/hooks/statusline.cjs"
-  }
-}
-```
-
-### Legacy install
-
-`npx github:dilhanz/ship` still works but is deprecated — use the plugin system for automatic updates and clean uninstall.
+**Hooks** keep sessions honest: Ship awareness is injected at session start and after context compaction, and `git add .` is blocked to enforce atomic commits.

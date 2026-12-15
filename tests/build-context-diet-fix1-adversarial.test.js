@@ -1,7 +1,6 @@
 // Adversarial edge cases for the build-context-diet fix round 1, written by
 // the ship-verifier. They pin the malformed-layout warning on the PLAN.md
-// shapes the fix's own tests do not cover, and the synthetic-message skip in
-// measure on an all-synthetic transcript.
+// shapes the fix's own tests do not cover.
 
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
@@ -12,7 +11,6 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const { listPendingTasks } = require(path.join(ROOT, 'ship', 'plan-tasks.cjs'));
 const { tick } = require(path.join(ROOT, 'ship', 'tick.cjs'));
-const { measureTranscript } = require(path.join(ROOT, 'ship', 'measure.cjs'));
 
 function fixture(plan) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcd-fix1-'));
@@ -67,36 +65,5 @@ describe('tick — anomaly reporting', () => {
     assert.match(r.line, /not found in PLAN\.md — malformed PLAN\.md: line 3: task 2 opens inside task 1/);
     assert.equal(r.line.split('\n').length, 1, 'one line');
     assert.equal(fs.readFileSync(planPath, 'utf8'), before);
-  });
-});
-
-describe('measure — synthetic-only transcripts', () => {
-  it('an all-synthetic transcript reports zero turns, no model and no estimate', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcd-meas-'));
-    const zero = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
-    const f = path.join(dir, 'a.jsonl');
-    fs.writeFileSync(f, [
-      { type: 'assistant', timestamp: '2026-10-01T00:00:01Z', message: { id: 's1', model: '<synthetic>', usage: zero } },
-      { type: 'assistant', timestamp: '2026-10-01T00:00:02Z', message: { id: 's2', model: '<synthetic>', usage: zero } },
-    ].map((l) => JSON.stringify(l)).join('\n'));
-    const r = measureTranscript(f);
-    assert.equal(r.turns, 0);
-    assert.equal(r.model, null);
-    assert.equal(r.estimated, false);
-    assert.equal(r.cost, 0);
-  });
-
-  it('a synthetic message reusing a real message id does not replace it', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bcd-meas-'));
-    const zero = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
-    const f = path.join(dir, 'a.jsonl');
-    fs.writeFileSync(f, [
-      { type: 'assistant', timestamp: '2026-10-01T00:00:01Z', message: { id: 'm1', model: 'claude-opus-5-5', usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } },
-      { type: 'assistant', timestamp: '2026-10-01T00:00:02Z', message: { id: 'm1', model: '<synthetic>', usage: zero } },
-    ].map((l) => JSON.stringify(l)).join('\n'));
-    const r = measureTranscript(f);
-    assert.equal(r.turns, 1);
-    assert.equal(r.model, 'claude-opus-5-5');
-    assert.equal(r.output, 5);
   });
 });

@@ -6,7 +6,7 @@
  * The map: `progress:`, `sync:` and `canary:` run on Sonnet; builders, the fix
  * builder, reviewers and the verifier run on Opus.
  *
- * Two guards: a runtime one that drives the golden scenarios and checks the
+ * Two guards: a runtime one that drives the harness scenarios and checks the
  * model each call actually carried, and a static one that fails on any new
  * `safeAgent(` call whose options object omits `model:`.
  */
@@ -15,7 +15,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const { run, SCENARIOS, shapeToday, shapePerPhase, WORKFLOW } = require('./go-per-phase-golden.test.js');
+const { run, SCENARIOS, shapeToday, WORKFLOW } = require('./helpers/go-harness.js');
 
 const SONNET_PREFIXES = ['progress:', 'sync:', 'canary:'];
 const expectedModel = (label) => (SONNET_PREFIXES.some((p) => label.startsWith(p)) ? 'sonnet' : 'opus');
@@ -48,17 +48,15 @@ function callsMissingModel(src) {
 
 describe('go workflow — every agent call names a model (runtime)', () => {
   const src = fs.readFileSync(WORKFLOW, 'utf8');
-  for (const shape of [['today', shapeToday], ['per-phase', shapePerPhase]]) {
-    for (const s of SCENARIOS) {
-      it(`${s.name} (${shape[0]}): each call carries the mapped model`, async () => {
-        const { calls } = await run(src, shape[1](s.args), s.resolve);
-        assert.ok(calls.length > 0);
-        for (const c of calls) {
-          assert.ok(['opus', 'sonnet'].includes(c.model), `${c.label} carried model ${c.model}`);
-          assert.equal(c.model, expectedModel(c.label), `${c.label} should run on ${expectedModel(c.label)}`);
-        }
-      });
-    }
+  for (const s of SCENARIOS) {
+    it(`${s.name}: each call carries the mapped model`, async () => {
+      const { calls } = await run(src, shapeToday(s.args), s.resolve);
+      assert.ok(calls.length > 0);
+      for (const c of calls) {
+        assert.ok(['opus', 'sonnet'].includes(c.model), `${c.label} carried model ${c.model}`);
+        assert.equal(c.model, expectedModel(c.label), `${c.label} should run on ${expectedModel(c.label)}`);
+      }
+    });
   }
 });
 
