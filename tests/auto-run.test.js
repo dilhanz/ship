@@ -80,14 +80,14 @@ describe('auto-run record — lifecycle (module)', () => {
     assert.equal(r.ok, true);
     assert.equal(r.resumed, false);
     assert.deepEqual(Object.keys(r.record), [
-      'feature', 'session', 'started', 'fixRounds', 'fixRoundsUsed', 'failingSets', 'planRounds', 'profile', 'workflow',
+      'feature', 'session', 'pr', 'started', 'fixRounds', 'fixRoundsUsed', 'failingSets', 'profile', 'workflow',
     ]);
     assert.equal(r.record.feature, 'feat');
     assert.equal(r.record.session, 'sess-1');
     assert.equal(r.record.fixRounds, 2);
     assert.equal(r.record.fixRoundsUsed, 0);
     assert.deepEqual(r.record.failingSets, []);
-    assert.equal(r.record.planRounds, 0);
+    assert.equal(r.record.pr, false);
     assert.equal(r.record.profile, null);
     assert.equal(r.record.workflow, null);
     assert.equal(new Date(r.record.started).toISOString(), r.record.started, 'started is an ISO timestamp');
@@ -147,18 +147,25 @@ describe('auto-run record — lifecycle (module)', () => {
     autoRun.start('feat', { cwd: tmp, session: 's' });
     autoRun.setWorkflow('feat', 'plan', 't1', { cwd: tmp });
     autoRun.verdict('feat', 3, { cwd: tmp });
-    autoRun.bump('feat', 'planRounds', 2, { cwd: tmp });
     assert.deepEqual(fs.readdirSync(featureDir('feat')).sort(), ['AUTO.json', 'CONTEXT.md', 'PLAN.md']);
   });
 });
 
 describe('auto-run record — start flags', () => {
+  it('--pr is recorded only when the flag is passed, and a resume never drops it', () => {
+    createFeature('feat');
+    assert.equal(cli(['start', 'feat', '--session', 's']).record.pr, false);
+    assert.equal(cli(['start', 'feat', '--session', 's', '--pr']).record.pr, true);
+    assert.equal(cli(['start', 'feat', '--session', 's', '--resume']).record.pr, true);
+    assert.equal(cli(['start', 'feat', '--session', 's']).record.pr, false, 'a fresh start resets it');
+    assert.equal(cli(['start', 'feat', '--session', 's', '--resume', '--pr']).record.pr, true);
+  });
+
   it('--resume keeps the counters, a plain start resets them', () => {
     createFeature('feat');
     const first = cli(['start', 'feat', '--session', 'sess-1', '--fix-rounds', '3', '--profile', 'quick']);
     assert.equal(first.ok, true);
     assert.equal(cli(['verdict', 'feat', '5']).next, 'fix-round');
-    assert.equal(cli(['bump', 'feat', 'planRounds', '--cap', '2']).value, 1);
     cli(['workflow', 'feat', 'build', 'wf-1']);
 
     const resumed = cli(['start', 'feat', '--session', 'sess-2', '--resume']);
@@ -167,7 +174,7 @@ describe('auto-run record — start flags', () => {
     assert.equal(resumed.record.session, 'sess-2', 'a non-null session is updated');
     assert.equal(resumed.record.fixRoundsUsed, 1);
     assert.deepEqual(resumed.record.failingSets, [5]);
-    assert.equal(resumed.record.planRounds, 1);
+    assert.equal(resumed.record.pr, false, 'a resume without --pr never gains it');
     assert.equal(resumed.record.fixRounds, 3);
     assert.equal(resumed.record.profile, 'quick');
     assert.deepEqual(resumed.record.workflow, { kind: 'build', taskId: 'wf-1' });
@@ -177,7 +184,6 @@ describe('auto-run record — start flags', () => {
     assert.equal(fresh.resumed, false);
     assert.equal(fresh.record.fixRoundsUsed, 0);
     assert.deepEqual(fresh.record.failingSets, []);
-    assert.equal(fresh.record.planRounds, 0);
     assert.equal(fresh.record.fixRounds, 2);
     assert.equal(fresh.record.profile, null);
     assert.equal(fresh.record.workflow, null);
@@ -352,44 +358,6 @@ describe('auto-run record — verdict', () => {
   });
 });
 
-describe('auto-run record — bump', () => {
-  it('increments planRounds only while below the cap', () => {
-    createFeature('feat');
-    cli(['start', 'feat', '--session', 's']);
-    assert.deepEqual(cli(['bump', 'feat', 'planRounds', '--cap', '2']), { ok: true, allowed: true, value: 1 });
-    assert.deepEqual(cli(['bump', 'feat', 'planRounds', '--cap=2']), { ok: true, allowed: true, value: 2 });
-    assert.deepEqual(cli(['bump', 'feat', 'planRounds', '--cap', '2']), { ok: true, allowed: false, value: 2 });
-    assert.equal(cli(['get', 'feat']).record.planRounds, 2);
-  });
-
-  it('refuses an unknown counter, a bad cap, or a missing record', () => {
-    createFeature('feat');
-    assert.equal(cli(['bump', 'feat', 'planRounds', '--cap', '2']).ok, false, 'no record');
-    cli(['start', 'feat', '--session', 's']);
-    assert.equal(cli(['bump', 'feat', 'fixRoundsUsed', '--cap', '2']).ok, false);
-    assert.equal(cli(['bump', 'feat', 'planRounds']).ok, false);
-    assert.equal(cli(['bump', 'feat', 'planRounds', '--cap', 'x']).ok, false);
-    const record = cli(['get', 'feat']).record;
-    assert.equal(record.planRounds, 0);
-    assert.equal(record.fixRoundsUsed, 0);
-  });
-
-  it('concurrent bumps do not lose an update', async () => {
-    createFeature('feat');
-    cli(['start', 'feat', '--session', 's']);
-    const runs = await Promise.all(
-      Array.from({ length: 6 }, () => cliAsync(['bump', 'feat', 'planRounds', '--cap', '100']))
-    );
-    for (const r of runs) {
-      assert.equal(r.code, 0);
-      assert.equal(JSON.parse(r.out).ok, true);
-    }
-    assert.deepEqual(runs.map((r) => JSON.parse(r.out).value).sort(), [1, 2, 3, 4, 5, 6]);
-    assert.equal(cli(['get', 'feat']).record.planRounds, 6);
-    assert.deepEqual(fs.readdirSync(featureDir('feat')).sort(), ['AUTO.json', 'CONTEXT.md', 'PLAN.md']);
-  });
-});
-
 describe('auto-run record — bad input never touches the filesystem', () => {
   it('an invalid slug writes nothing, through the CLI and the module', () => {
     createFeature('feat');
@@ -405,7 +373,6 @@ describe('auto-run record — bad input never touches the filesystem', () => {
         ['workflow', slug, 'build', 't1'],
         ['workflow', slug, 'clear'],
         ['verdict', slug, '3'],
-        ['bump', slug, 'planRounds', '--cap', '2'],
         ['end', slug],
       ]) {
         const r = cli(args);
@@ -434,7 +401,6 @@ describe('auto-run record — bad input never touches the filesystem', () => {
       ['workflow', 'feat'],
       ['workflow', 'feat', 'deploy', 't1'],
       ['verdict', 'feat'],
-      ['bump', 'feat'],
       ['end'],
       ['--resume'],
       ['start', 'feat', '--session', 's'],

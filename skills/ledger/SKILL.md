@@ -91,7 +91,7 @@ Every read and every edit in this skill targets `$LEDGER`. In the main checkout 
 
 4. Report, in at most three lines: what is in flight (entries at a non-terminal status), the top of `## Now`, and any **orphan** — a live entry (`location` `main` or `worktree`) with no ledger row, or a row in `## Now`/`## Next`/`## Someday` whose entry has `location: archive` or `alsoArchived: true`, meaning the slug is already in `.planning/archive/`. Both come from the same helper call; there is no separate archive lookup. Offer to fix each orphan; never fix one silently.
 
-5. End with the Ship command for the top of `## Now`: `/ship:start "{slug}"` when it has no entry, `/ship:go {slug}` or `/ship:resume` when it does.
+5. End with the Ship command for the top of `## Now`: `/ship:go {slug}` (it brainstorms a row that has no entry yet and continues one that does).
 
 ## Edit the ledger
 

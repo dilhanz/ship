@@ -3,16 +3,17 @@ name: finish
 description: Use when a feature has been verified and needs to be completed — creates PR, merges locally, or keeps branch
 effort: medium
 allowed-tools: Read, Bash, Glob, AskUserQuestion
-argument-hint: "[feature-name] [--accept-inconclusive \"reason\"]"
+argument-hint: "[feature-name] [--pr] [--accept-inconclusive \"reason\"]"
 ---
 
 Finish the active feature after verification passes.
 
 ## Parse Arguments
 
-Parse `$ARGUMENTS` (a single string) into two components:
+Parse `$ARGUMENTS` (a single string) into three components:
+- `--pr` — if this flag appears anywhere in the string, the `## Pull Request Mode` section applies.
 - `--accept-inconclusive "reason"` — if this flag appears anywhere in the string, set `ACCEPT_INCONCLUSIVE = true` and extract the quoted reason text (everything between the matching `"`s after the flag).
-- Remaining tokens (after removing the flag + reason) — treat as feature name.
+- Remaining tokens (after removing the flags and the reason) — treat as feature name.
 
 If `--accept-inconclusive` appears WITHOUT a quoted reason, abort and tell the user: `--accept-inconclusive requires a non-empty reason in quotes. Example: /ship:finish my-feature --accept-inconclusive "manually verified end-to-end on staging"`.
 
@@ -27,18 +28,18 @@ Feature state is injected by hooks at session start and after compaction — che
 3. If no injected state is available, fall back to scanning `.planning/features/*/CONTEXT.md`
 4. If no candidates, report that no finished features were found
 
-## Auto Run (/ship:auto only)
+## Pull Request Mode (`--pr`)
 
-Applies only when the `/ship:auto` skill invoked this skill in this session and `.planning/features/{name}/AUTO.json` exists. Invoked directly, this skill never enters this section and every question below still fires. In an auto run, and only then:
+Applies only when `--pr` is in this skill's arguments. `/ship:go --pr` passes it after a passing verify, and the user may type it. Either way it is the user's own invocation that authorizes one push and one ready-for-review pull request; a file on disk (such as `AUTO.json`) never does. Without the flag this skill never enters this section and every question below still fires. With it:
 
 - **Prerequisites:** if the test command cannot be detected, do not ask. Stop and report `test command not detected`; nothing is pushed.
-- **Present Options:** not shown, no AskUserQuestion; take Option 1. The user authorized one push and one PR when they invoked `/ship:auto`.
+- **Present Options:** not shown, no AskUserQuestion; take Option 1.
 - **Branch guard:** before Option 1 runs anything, compare `git rev-parse --abbrev-ref HEAD` with the base branch Option 1 detects (`main`, else `master`) and with origin's default branch (`git symbolic-ref --quiet --short refs/remotes/origin/HEAD`, minus the `origin/` prefix, when it resolves). If the current branch equals either one, or the checkout is detached (the command prints `HEAD`), stop: nothing is pushed, no PR is opened, and the report says the feature is on the base branch and has to move onto its own branch first. An unprompted push of the base branch would publish the commits with no pull request.
 - **Option 1:** the commands are unchanged: `gh auth status`, `git push -u origin HEAD` (never a force push), `gh pr create` (never `--draft`, never a merge). When the INCONCLUSIVE override was applied, the PR body gains a `## Inconclusive criteria` section after `## Test plan`, listing each inconclusive criterion from VERIFY.md. If `gh auth status`, the push, or `gh pr create` fails, stop there (no stamp, no archive, no ledger change) and report which step failed.
 - **Archive outcome:** not asked; stamp `shipped`.
 - **Run record:** the archive helper (`## Archive Feature`) deletes `.planning/features/{name}/AUTO.json` before it moves the directory, and in a repository that tracks `.planning/` it also removes the record from the index, so the record is never archived. Do not delete it separately.
 - **Second push:** in tracked mode the archive lands as a commit on the PR branch, so run `git push` (never a force push) after it; that push is part of the PR the user authorized.
-- **After the report:** return to the auto skill's final report. On any stop above, return to the auto skill's `## Route` with the reason.
+- **After the report:** when `/ship:go` invoked this skill, return to its section 7 with the result, or with the reason on any stop above.
 
 ## Check INCONCLUSIVE Verdicts
 
@@ -202,7 +203,7 @@ It prints one JSON line: `{ ok, mode, archived, ledger, commit, warning? }`. The
 - **`tracked`** — `.planning/features/{feature-name}/` is in git (the repository commits its planning records). The archive happens **inside the current branch**: `git mv` to `.planning/archive/{feature-name}/`, the row moves in this checkout's tracked `.planning/LEDGER.md`, and one commit, `chore({feature-name}): archive the feature record`, records both. After Option 1, run `git push` so the pull request carries that commit; the merge then lands the archive and the ledger move on the base branch, and nothing has to be reconciled by hand afterwards. Two open branches that both move a row to the top of `## Shipped` touch the same lines; that is a mechanical conflict (keep both rows) for whoever merges second.
 - **`untracked`** — the record is not in git. The directory moves to the **main worktree's** archive (`$MAIN_ROOT/.planning/archive/{feature-name}/`, where `MAIN_ROOT=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")`), so the audit trail survives `git worktree remove`, and the row moves in `$MAIN_ROOT/.planning/LEDGER.md`, the one ledger at the main root. Not a git repository → the local `.planning/archive/` and `.planning/LEDGER.md`.
 
-Either way the helper deletes `AUTO.json` first, and in tracked mode removes it from the index too, so a `/ship:auto` run record is never archived. `ok: false` means nothing was moved: report the `warning` and do not claim an archive in the report.
+Either way the helper deletes `AUTO.json` first, and in tracked mode removes it from the index too, so a run record is never archived. `ok: false` means nothing was moved: report the `warning` and do not claim an archive in the report.
 
 **In untracked mode the move relocates the record for everyone, out of band.** Once it lands on `main`, every open branch still carries `.planning/features/{feature-name}/`, so a branch that later amends that record is editing a path `main` no longer has. GitHub has been observed to report `mergeable: CONFLICTING` with no file named even for a near-pure-rename archive commit. **A branch that will amend the archived record must sync `main` first**: merge `main` into it locally, confirm exactly one copy of the record remains — at the archive path, carrying the branch's edits — and push that merge. Say this in the report whenever you archive a feature that has open follow-up branches.
 

@@ -22,7 +22,7 @@
 //   worktree's `.planning/archive/` and the ledger row moves in the main
 //   worktree's `.planning/LEDGER.md`, exactly as before.
 //
-// Either way `AUTO.json` (a /ship:auto run record) is deleted first, and in
+// Either way `AUTO.json` (a /ship:go run record) is deleted first, and in
 // tracked mode also removed from the index, so it is never archived.
 //
 // Zero dependencies. The CLI prints one JSON line and always exits 0; failures
@@ -193,7 +193,7 @@ function archiveTracked(slug, top) {
   }
 
   // The run record must not ride along: drop it from the index (it may have
-  // been committed by an auto run) and from disk.
+  // been committed by a run) and from disk.
   git(top, ['rm', '-q', '--cached', '--ignore-unmatch', '--', ...AUTO_FILES.map((f) => `${fromRel}/${f}`)]);
   removeRunRecord(path.join(top, fromRel));
 

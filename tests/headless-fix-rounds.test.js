@@ -7,19 +7,18 @@ const path = require('node:path');
 
 const readSrc = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
 
-describe('5.28.0 — headless fix rounds', () => {
+describe('fix rounds', () => {
   const go = readSrc('skills/go/SKILL.md');
   const contract = readSrc('ship/docs/headless.md');
 
   it('go strips --fix-rounds and documents section 6b', () => {
     assert.match(go, /argument-hint:.*--fix-rounds <n>/);
-    assert.match(go, /Strip `--fix-rounds \{n\}`/);
-    assert.match(go, /^## 6b\. Headless Fix Rounds$/m);
+    assert.match(go, /^## 6b\. Fix Rounds$/m);
   });
 
   it('the default budget is 2 and 0 turns it off', () => {
-    assert.match(go, /otherwise \*\*2\*\*/);
-    assert.match(go, /0 turns this off/);
+    assert.match(go, /default \*\*2\*\*/);
+    assert.match(go, /`0` turns fix rounds off/);
   });
 
   it('rounds after the first require a strictly shrinking failing set', () => {
@@ -27,8 +26,9 @@ describe('5.28.0 — headless fix rounds', () => {
     assert.match(go, /severity is not `low`/);
   });
 
-  it('interactive runs are untouched', () => {
-    assert.match(go, /Interactive runs skip this section/);
+  it('one rule decides every mode, through the helper', () => {
+    assert.match(go, /Applies in every mode/);
+    assert.match(go, /auto-run\.cjs" verdict \{name\} \{count\}/);
   });
 
   it('verify-fail detail carries the rounds used', () => {

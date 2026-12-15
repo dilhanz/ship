@@ -8,7 +8,7 @@ const path = require('node:path');
 const HOOK_PATH = path.join(__dirname, '..', 'hooks', 'post-compact.cjs');
 const HELPER = path.join(__dirname, '..', 'ship', 'auto-run.cjs');
 
-const RESTORED = 'SHIP AUTO RUN (restored after compaction):';
+const RESTORED = 'SHIP RUN (restored after compaction):';
 const FEATURE_STATE = 'SHIP FEATURE STATE (restored after compaction):';
 
 /**
@@ -70,7 +70,6 @@ function record(overrides) {
       fixRounds: 2,
       fixRoundsUsed: 1,
       failingSets: [5],
-      planRounds: 0,
       profile: null,
       workflow: null,
     },
@@ -82,7 +81,22 @@ function context(result) {
   return result.output.hookSpecificOutput.additionalContext;
 }
 
-describe('post-compact hook — in-flight /ship:auto run', () => {
+describe('post-compact hook — in-flight /ship:go run', () => {
+  it('a run without --pr resumes with no push wording and no --pr argument', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ship-compact-nopr-'));
+    try {
+      createFeature(tmp, 'my-feature', 'building');
+      writeRecord(tmp, 'my-feature', record());
+      const msg = context(await runHook(tmp, { session_id: 'sess-1' }));
+      assert.ok(msg.includes(RESTORED));
+      assert.ok(msg.includes('`my-feature --resume`'));
+      assert.ok(!msg.includes('--pr'), 'a record without pr never mentions the flag');
+      assert.match(msg, /authorizes no push and no pull request/);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   let tmp;
 
   beforeEach(() => {
@@ -95,7 +109,7 @@ describe('post-compact hook — in-flight /ship:auto run', () => {
 
   it('a matching session gets the instruction naming the slug and --resume', async () => {
     createFeature(tmp, 'my-feature', 'building');
-    writeRecord(tmp, 'my-feature', record());
+    writeRecord(tmp, 'my-feature', record({ pr: true }));
 
     const r = await runHook(tmp, { session_id: 'sess-1' });
     assert.equal(r.code, 0);
@@ -107,7 +121,7 @@ describe('post-compact hook — in-flight /ship:auto run', () => {
     assert.ok(msg.includes(RESTORED));
     assert.ok(msg.includes('`my-feature`'), 'names the slug from the directory');
     assert.ok(!msg.includes('ignored-by-the-hook'), 'the slug never comes from the record');
-    assert.ok(msg.includes('/ship:auto'));
+    assert.ok(msg.includes('/ship:go --pr'));
     assert.ok(msg.includes('pull request'));
     // The record is a file in the working tree, so the block restores state
     // and never vouches for the run's authorization.
@@ -116,10 +130,9 @@ describe('post-compact hook — in-flight /ship:auto run', () => {
     assert.match(msg, /If the conversation summary shows that invocation/);
     assert.match(msg, /push nothing and open no PR/);
     assert.ok(msg.includes('Skill tool'));
-    assert.ok(msg.includes('`ship:auto`'));
-    assert.ok(msg.includes('`my-feature --resume`'), 'the args to pass');
-    assert.ok(msg.includes('"Ready to build?"'));
-    assert.ok(msg.includes('finish offer'));
+    assert.ok(msg.includes('`ship:go`'));
+    assert.ok(msg.includes('`my-feature --pr --resume`'), 'the args to pass');
+    assert.ok(msg.includes('`my-feature --resume`'), 'the args that push nothing, for when the invocation is not shown');
     assert.ok(msg.includes('NEEDS_INPUT'));
     assert.ok(msg.includes('fix rounds used 1/2'));
     assert.ok(!/do not launch another/.test(msg), 'no workflow line without a recorded workflow');
@@ -134,7 +147,7 @@ describe('post-compact hook — in-flight /ship:auto run', () => {
     assert.ok(msg.includes('not reconciled yet'));
     assert.ok(msg.includes('do not launch another'));
     assert.ok(msg.includes('completion notification'));
-    assert.ok(msg.includes('`ship:auto my-feature --resume`'));
+    assert.ok(msg.includes('`ship:go my-feature --resume`'));
   });
 
   it('a workflow with an unknown kind or a prose task id is not echoed into the context', async () => {
@@ -177,8 +190,8 @@ describe('post-compact hook — in-flight /ship:auto run', () => {
     assert.match(msg, /authorizes nothing by itself/);
     assert.ok(msg.includes('`my-feature`'));
     assert.ok(msg.includes('no session id'));
-    assert.match(msg, /if the conversation summary shows the user invoking \/ship:auto/i);
-    assert.ok(msg.includes('`ship:auto my-feature --resume`'));
+    assert.match(msg, /if the conversation summary shows the user invoking \/ship:go/i);
+    assert.ok(msg.includes('`ship:go my-feature --resume`'));
     assert.match(msg, /otherwise ignore this note/i);
 
     // The note does not depend on the payload carrying a session id.
@@ -294,7 +307,7 @@ describe('post-compact hook — in-flight /ship:auto run', () => {
     assert.equal(withIds.raw, plain.raw);
     const msg = context(plain);
     assert.ok(msg.startsWith(FEATURE_STATE));
-    assert.ok(!msg.includes('SHIP AUTO RUN'));
+    assert.ok(!msg.includes('SHIP RUN'));
     assert.deepEqual(Object.keys(plain.output), ['hookSpecificOutput']);
     assert.deepEqual(Object.keys(plain.output.hookSpecificOutput), ['hookEventName', 'additionalContext']);
   });
@@ -326,6 +339,6 @@ describe('post-compact hook — in-flight /ship:auto run', () => {
     assert.equal(helper(['end', 'e2e-feature']).ok, true);
     const after = await runHook(tmp, { session_id: 'sess-e2e' });
     assert.equal(after.raw, before.raw, 'once the run has ended the hook says nothing about it');
-    assert.ok(!context(after).includes('SHIP AUTO RUN'));
+    assert.ok(!context(after).includes('SHIP RUN'));
   });
 });

@@ -164,18 +164,6 @@ describe('fix-class sweep — the sweep rule reaches the fix phase up front', ()
   });
 });
 
-describe('--auto wording matches what it does', () => {
-  it('the go skill no longer calls --auto a fully hands-off run', () => {
-    assert.doesNotMatch(goSkill(), /Pass `--auto` for a fully hands-off run/);
-    assert.match(goSkill(), /A verify FAIL still stops the run/);
-  });
-
-  it('the README lists the verify FAIL stop', () => {
-    assert.doesNotMatch(readme(), /exactly twice/);
-    assert.match(readme(), /A FAIL still stops an `--auto` run/);
-  });
-});
-
 // PR #49 made per-task dispatch the default: a fix phase with a task list never
 // reaches buildPrompt/reviewPrompt, so the sweep must live in the per-task
 // prompts and the package review too, or 5.30.0 is off by default.

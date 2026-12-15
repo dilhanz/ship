@@ -29,17 +29,6 @@ describe('headless doctrine — flag parsing', () => {
     assert.ok(/argument-hint:.*--headless/.test(fm), 'argument-hint must list --headless');
   });
 
-  it('go strips --headless alongside --auto before resolving the feature', () => {
-    const go = readSrc('skills/go/SKILL.md');
-    assert.ok(go.includes('strip `--auto` and `--headless`'),
-      'section 1 must strip both flags in any argument order');
-  });
-
-  it('go states --headless implies --auto', () => {
-    const go = readSrc('skills/go/SKILL.md');
-    assert.ok(go.includes('implies `--auto`'), 'the intro must say --headless implies --auto');
-    assert.ok(go.includes('`--headless` sets `--auto`'), 'section 1 must set --auto when --headless is present');
-  });
 });
 
 describe('headless doctrine — contract doc exists and is referenced', () => {

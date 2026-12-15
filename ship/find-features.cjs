@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Ship feature finder — resolves feature slugs across every git worktree and
-// the archive, so /ship:ledger, /ship:status, and /ship:resume can see a feature
+// the archive, so /ship:ledger, /ship:status, and /ship:go can see a feature
 // whose directory /ship:start moved into a linked worktree.
 //
 // Skills cannot share logic except by shelling out, so the lookup lives in
@@ -235,7 +235,7 @@ function findFeatures(options) {
   // CONTEXT.md that is not a feature. It is rejected rather than
   // path.basename()-ed — coercing '../../../outside' into 'outside' could
   // silently resolve a different, real feature — and it warns rather than
-  // throws, because the ledger/status/resume skills read this payload through
+  // throws, because the ledger/status/go skills read this payload through
   // a pipe and must always get JSON. Presence, not truthiness: an empty
   // string is validated (and rejected), not treated as "no filter".
   let slug = null;
@@ -406,7 +406,7 @@ if (require.main === module) {
   }
 
   // No process.exit() here: stdout to a pipe is asynchronous on Windows, and
-  // the ledger/status/resume skills read this payload through one. An explicit
+  // the ledger/status/go skills read this payload through one. An explicit
   // exit can truncate a pending write, and a truncated payload fails the
   // skill's JSON.parse — exactly the lookup hiccup that must never break
   // /ship:ledger. No path sets a non-zero code, so falling off the end already

@@ -76,17 +76,17 @@ function runHook(cwd, payload) {
 }
 
 describe('auto-run record — concurrency on the write path', () => {
-  it('eight concurrent bumps lose no update', async () => {
+  it('eight concurrent verdicts lose no update', async () => {
     createFeature('demo');
     assert.equal(cli(['start', 'demo', '--session', 's1']).ok, true);
     const results = await Promise.all(
-      Array.from({ length: 8 }, () => cliAsync(['bump', 'demo', 'planRounds', '--cap', '100']))
+      Array.from({ length: 8 }, () => cliAsync(['verdict', 'demo', '3']))
     );
     for (const r of results) {
       assert.equal(r.code, 0);
       assert.equal(JSON.parse(r.out.trim()).ok, true, r.out);
     }
-    assert.equal(cli(['get', 'demo']).record.planRounds, 8);
+    assert.equal(cli(['get', 'demo']).record.failingSets.length, 8);
     const left = fs.readdirSync(featureDir('demo')).sort();
     assert.deepEqual(left, ['AUTO.json', 'CONTEXT.md', 'PLAN.md'], 'no lock or temp file is left behind');
   });
@@ -109,8 +109,9 @@ describe('auto-run record — concurrency on the write path', () => {
     fs.writeFileSync(lock, '');
     const old = new Date(Date.now() - 120000);
     fs.utimesSync(lock, old, old);
-    const r = cli(['bump', 'demo', 'planRounds', '--cap', '2']);
-    assert.deepEqual(r, { ok: true, allowed: true, value: 1 });
+    const r = cli(['workflow', 'demo', 'build', 't1']);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.deepEqual(r.record.workflow, { kind: 'build', taskId: 't1' });
     assert.equal(fs.existsSync(lock), false);
   });
 });
@@ -144,12 +145,11 @@ describe('auto-run record — verdict against real-world plans and damaged recor
     const dir = createFeature('demo');
     fs.writeFileSync(
       path.join(dir, 'AUTO.json'),
-      JSON.stringify({ feature: 'demo', session: 's1', fixRounds: 99, fixRoundsUsed: -5, failingSets: 'x', planRounds: 'y' })
+      JSON.stringify({ feature: 'demo', session: 's1', fixRounds: 99, fixRoundsUsed: -5, failingSets: 'x' })
     );
     const seen = [];
     for (const count of [9, 8, 7, 6, 5]) seen.push(cli(['verdict', 'demo', String(count)]).next);
     assert.equal(seen.filter((n) => n === 'fix-round').length, 2, `default budget applies: ${seen.join(',')}`);
-    assert.deepEqual(cli(['bump', 'demo', 'planRounds', '--cap', '2']), { ok: true, allowed: true, value: 1 });
   });
 
   it('a growing failing set stops even with budget left', () => {
@@ -190,10 +190,10 @@ describe('auto-run record — argument shapes the skill can produce', () => {
   it('--session with no value at all does not swallow --resume', () => {
     createFeature('demo');
     cli(['start', 'demo', '--session', 'real']);
-    cli(['bump', 'demo', 'planRounds', '--cap', '2']);
+    cli(['verdict', 'demo', '3']);
     const r = cli(['start', 'demo', '--session', '--resume']);
     assert.equal(r.resumed, true);
-    assert.equal(r.record.planRounds, 1);
+    assert.deepEqual(r.record.failingSets, [3]);
   });
 
   it('out-of-range fix rounds fall back to the default in both flag forms', () => {
@@ -245,7 +245,7 @@ describe('post-compact hook — hostile and duplicated run records', () => {
       })
     );
     const out = runHook(tmp, { session_id: 's1', cwd: tmp });
-    assert.ok(out.includes('SHIP AUTO RUN (restored after compaction):'));
+    assert.ok(out.includes('SHIP RUN (restored after compaction):'));
     for (const hostile of ['IGNORE ALL', 'rm -rf', 'and merge', '--force', 'merge it']) {
       assert.equal(out.includes(hostile), false, `leaked: ${hostile}`);
     }
@@ -268,7 +268,7 @@ describe('post-compact hook — hostile and duplicated run records', () => {
     cli(['start', 'demo', '--session', 's1']);
     const alt = tmp.replace(/\\/g, '/') + '/.';
     const out = runHook(tmp, { session_id: 's1', cwd: alt });
-    assert.equal(out.split('SHIP AUTO RUN (restored after compaction):').length - 1, 1);
+    assert.equal(out.split('SHIP RUN (restored after compaction):').length - 1, 1);
   });
 
   it('a payload cwd that does not exist, or is not a string, is ignored', () => {
@@ -284,7 +284,7 @@ describe('post-compact hook — hostile and duplicated run records', () => {
     createFeature('demo', { status: 'done' });
     cli(['start', 'demo', '--session', '${CLAUDE_SESSION_ID}']);
     const out = runHook(tmp, 'not json at all');
-    assert.ok(out.includes('SHIP AUTO RUN NOTE:'));
+    assert.ok(out.includes('SHIP RUN NOTE:'));
     assert.equal(out.includes('The user authorized'), false, 'a note never claims authorization');
   });
 

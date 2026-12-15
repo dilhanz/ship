@@ -17,8 +17,8 @@ process.stdin.on('end', () => {
 
     const guide = [
       'Ship (feature development framework) is installed. When you detect feature/fix work, suggest the appropriate command:',
-      '- New feature or fix to build → /ship:start "description"',
-      '- Continue previous work → /ship:resume',
+      '- New feature or fix to build → /ship:go "description" (brainstorm, plan, build, verify), or /ship:start "description" to brainstorm only',
+      '- Continue previous work → /ship:go {feature}',
       '- Check progress → /ship:status',
       'Only suggest Ship for multi-step feature work. Quick edits, questions, or explorations don\'t need it. Don\'t force it — if the user declines, work normally.',
       featureState ? '\n' + featureState : ''

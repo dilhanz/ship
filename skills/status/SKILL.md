@@ -57,11 +57,11 @@ Show the status of all features with progress details.
    - `brainstormed` → "Next: `/ship:go` to plan, build and verify (or `/ship:plan` to write the plan only)"
    - `planned` → "Next: `/ship:go` to review the plan against the codebase, then build"
    - `plan-verified` → "Next: `/ship:go` to start building"
-   - `building` → "Next: `/ship:go` to continue building (or `/ship:resume` in a new session)"
+   - `building` → "Next: `/ship:go` to continue building"
    - `built` → "Next: `/ship:go` to verify acceptance criteria and hunt bugs"
-   - `done` → "Feature complete! Start something new with `/ship:start`"
+   - `done` → "Feature verified. `/ship:finish` to open the PR or merge, or `/ship:go \"idea\"` to start something new"
 
-   When the active feature is not `here`, append " (in worktree `{path}` — `/ship:resume {name}` offers to enter it)" to the next-step line — the command must run where the feature lives.
+   When the active feature is not `here`, append " (in worktree `{path}` — `/ship:go {name}` enters it)" to the next-step line — the command must run where the feature lives.
 
 This skill is read-only: it writes nothing, and only reports.
 
