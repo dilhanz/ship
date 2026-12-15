@@ -1,25 +1,27 @@
 #!/usr/bin/env node
-// Ship auto-run record — owns `.planning/features/{slug}/AUTO.json`, the one
-// durable record of a `/ship:auto` run: which session is carrying the feature
-// to a pull request, the flags it was started with, the fix-round counters and
-// any workflow still in flight. The auto skill writes it, the post-compact
-// hook reads it to restore the run's intent, and every ending deletes it.
+// Ship run record — owns `.planning/features/{slug}/AUTO.json`, the one
+// durable record of a `/ship:go` run: which session is running the feature,
+// the flags it was started with, the fix-round counters and any workflow
+// still in flight. The go skill writes it, the post-compact hook reads it to
+// restore the run after a compaction, and every ending deletes it.
+//
+// `pr` records that the run was started with `--pr`. It only shapes the
+// hook's wording: a file on disk never authorizes a push.
 //
 // The fix-round decision (`verdict`) lives here rather than in skill prose so
-// it is deterministic: budget, pending fix task, shrinking failing set — the
-// rules of the go skill's section 6b.
+// it is deterministic: budget, pending fix task, shrinking failing set. It is
+// the one fix-round rule, for interactive and headless runs alike.
 //
 // Zero dependencies. The CLI prints one JSON line and always exits 0; bad
 // input comes back as `{ ok: false, warning }`. No process.exit(). A slug that
 // is not one path segment never touches the filesystem.
 //
 // Usage (from the checkout that holds the feature):
-//   node auto-run.cjs start <slug> --session <id> [--fix-rounds <n>] [--profile <p>] [--resume]
+//   node auto-run.cjs start <slug> --session <id> [--pr] [--fix-rounds <n>] [--profile <p>] [--resume]
 //   node auto-run.cjs get <slug>
 //   node auto-run.cjs workflow <slug> <plan|build> <taskId>
 //   node auto-run.cjs workflow <slug> clear
 //   node auto-run.cjs verdict <slug> <failingCount>
-//   node auto-run.cjs bump <slug> planRounds --cap <n>
 //   node auto-run.cjs end <slug>
 
 const fs = require('fs');
@@ -34,7 +36,6 @@ const LOCK_FILE = 'AUTO.json.lock';
 const DEFAULT_FIX_ROUNDS = 2;
 const MAX_FIX_ROUNDS = 3;
 const WORKFLOW_KINDS = ['plan', 'build'];
-const BUMP_FIELDS = ['planRounds', 'continueRounds'];
 const UNSUBSTITUTED_SESSION = 'CLAUDE_SESSION_ID';
 const LOCK_WAIT_MS = 5000;
 // Stale threshold stays below the wait, so a waiter outlives a lock a killed
@@ -45,7 +46,7 @@ const LOCK_POLL_MS = 20;
 // The run record is per-session state, never project history. These lines go
 // in git's local exclude file (shared by every worktree, never committed), so
 // staging the feature directory skips the record and `git add` of the record
-// itself is refused. In a repository that tracks `.planning/`, an auto run's own
+// itself is refused. In a repository that tracks `.planning/`, a run's own
 // commits could otherwise sweep AUTO.json into the branch and the archive.
 const EXCLUDE_PATTERNS = [
   '/.planning/features/*/AUTO.json',
@@ -191,15 +192,15 @@ function parseCount(value) {
   return Number.isSafeInteger(n) ? n : null;
 }
 
-function freshRecord(slug, session, fixRounds, profile) {
+function freshRecord(slug, session, fixRounds, profile, pr) {
   return {
     feature: slug,
     session,
+    pr: pr === true,
     started: new Date().toISOString(),
     fixRounds: fixRounds === undefined ? DEFAULT_FIX_ROUNDS : fixRounds,
     fixRoundsUsed: 0,
     failingSets: [],
-    planRounds: 0,
     profile,
     workflow: null,
   };
@@ -229,7 +230,7 @@ function excludeRunRecord(cwd) {
     if (missing.length === 0) return true;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const lead = text === '' || text.endsWith('\n') ? '' : '\n';
-    fs.appendFileSync(file, lead + '# Ship /ship:auto run records\n' + missing.join('\n') + '\n');
+    fs.appendFileSync(file, lead + '# Ship run records\n' + missing.join('\n') + '\n');
     return true;
   } catch (e) {
     return false;
@@ -240,7 +241,7 @@ function excludeRunRecord(cwd) {
  * Start (or resume) a run record.
  *
  * @param {string} slug
- * @param {{ cwd?: string, session?: string, fixRounds?: string|number, profile?: string, resume?: boolean }} [opts]
+ * @param {{ cwd?: string, session?: string, pr?: boolean, fixRounds?: string|number, profile?: string, resume?: boolean }} [opts]
  */
 function start(slug, opts) {
   if (!isValidSlug(slug)) return invalidSlug(slug);
@@ -261,10 +262,11 @@ function start(slug, opts) {
         if (session !== null) existing.session = session;
         if (fixRounds !== undefined) existing.fixRounds = fixRounds;
         if (profile !== null) existing.profile = profile;
+        if (o.pr === true) existing.pr = true;
         writeRecord(dir, existing);
         return { ok: true, resumed: true, excluded, record: existing };
       }
-      const record = freshRecord(slug, session, fixRounds, profile);
+      const record = freshRecord(slug, session, fixRounds, profile, o.pr === true);
       writeRecord(dir, record);
       return { ok: true, resumed: false, excluded, record };
     });
@@ -288,10 +290,10 @@ function update(slug, opts, label, fn) {
   if (!isValidSlug(slug)) return invalidSlug(slug);
   try {
     const dir = featureDir(resolveCwd(opts), slug);
-    if (!fs.existsSync(dir)) return fail(`no auto-run record for ${slug}`);
+    if (!fs.existsSync(dir)) return fail(`no run record for ${slug}`);
     return withLock(dir, () => {
       const record = readRecord(dir);
-      if (!record) return fail(`no auto-run record for ${slug}`);
+      if (!record) return fail(`no run record for ${slug}`);
       return fn(record, dir);
     });
   } catch (e) {
@@ -417,28 +419,6 @@ function verdict(slug, failingCount, opts) {
   });
 }
 
-/**
- * Increment a counter while it is below the cap.
- *
- * @param {string} slug
- * @param {string} field - `planRounds`
- * @param {string|number} cap
- * @param {{ cwd?: string }} [opts]
- */
-function bump(slug, field, cap, opts) {
-  if (!isValidSlug(slug)) return invalidSlug(slug);
-  if (!BUMP_FIELDS.includes(field)) return fail(`unknown counter '${String(field)}' — expected planRounds or continueRounds`);
-  const limit = parseCount(cap);
-  if (limit === null) return fail(`--cap '${String(cap)}' is not a whole non-negative number`);
-  return update(slug, opts, 'bump', (record, dir) => {
-    const current = Number.isInteger(record[field]) && record[field] >= 0 ? record[field] : 0;
-    if (current >= limit) return { ok: true, allowed: false, value: current };
-    record[field] = current + 1;
-    writeRecord(dir, record);
-    return { ok: true, allowed: true, value: record[field] };
-  });
-}
-
 /** Delete the record. An absent record is still `ok: true`. */
 function end(slug, opts) {
   if (!isValidSlug(slug)) return invalidSlug(slug);
@@ -459,7 +439,7 @@ function end(slug, opts) {
   }
 }
 
-const VALUE_FLAGS = ['session', 'fix-rounds', 'profile', 'cap'];
+const VALUE_FLAGS = ['session', 'fix-rounds', 'profile'];
 
 /** Split argv into positionals and flags; `--flag value` and `--flag=value` both work. */
 function parseArgs(argv) {
@@ -505,6 +485,7 @@ function run(argv, opts) {
         return start(slug, {
           cwd: o.cwd,
           session: flags.session,
+          pr: flags.pr === true,
           fixRounds: flags['fix-rounds'],
           profile: flags.profile,
           resume: flags.resume === true,
@@ -516,13 +497,11 @@ function run(argv, opts) {
         return setWorkflow(slug, positionals[2], positionals[3], o);
       case 'verdict':
         return verdict(slug, positionals[2], o);
-      case 'bump':
-        return bump(slug, positionals[2], flags.cap, o);
       case 'end':
         return end(slug, o);
       default:
         return fail(
-          `unknown command '${command === undefined ? '' : command}' — expected start, get, workflow, verdict, bump or end`
+          `unknown command '${command === undefined ? '' : command}' — expected start, get, workflow, verdict or end`
         );
     }
   } catch (e) {
@@ -530,7 +509,7 @@ function run(argv, opts) {
   }
 }
 
-module.exports = { start, get, setWorkflow, clearWorkflow, verdict, bump, end, run, RECORD_FILE, EXCLUDE_PATTERNS };
+module.exports = { start, get, setWorkflow, clearWorkflow, verdict, end, run, RECORD_FILE, EXCLUDE_PATTERNS };
 
 if (require.main === module) {
   let result;

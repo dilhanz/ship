@@ -24,9 +24,8 @@ describe('auto-run — post-verify hardening (helper)', () => {
     const { cwd, dir } = scratch('demo');
     assert.equal(helper.start('demo', { session: 's1', cwd }).ok, true);
     fs.writeFileSync(path.join(dir, 'AUTO.json.lock'), '');
-    const r = helper.bump('demo', 'planRounds', 2, { cwd });
+    const r = helper.setWorkflow('demo', 'build', 't1', { cwd });
     assert.equal(r.ok, true, JSON.stringify(r));
-    assert.equal(r.value, 1);
     assert.equal(fs.existsSync(path.join(dir, 'AUTO.json.lock')), false);
   });
 
@@ -57,41 +56,10 @@ describe('auto-run — post-verify hardening (helper)', () => {
     assert.equal(helper.verdict('demo', 4, { cwd }).reason, 'not shrinking');
   });
 
-  it('continueRounds is a bumpable counter with a cap', () => {
-    const { cwd } = scratch('demo');
-    helper.start('demo', { session: 's1', cwd });
-    assert.equal(helper.bump('demo', 'continueRounds', 1, { cwd }).allowed, true);
-    assert.equal(helper.bump('demo', 'continueRounds', 1, { cwd }).allowed, false);
-    assert.equal(helper.bump('demo', 'otherRounds', 1, { cwd }).ok, false);
-  });
-
   it('the slug "." is rejected and touches nothing', () => {
     const { cwd } = scratch('demo');
     assert.equal(helper.get('.', { cwd }).ok, false);
     assert.equal(helper.end('.', { cwd }).ok, false);
     assert.equal(fs.existsSync(path.join(cwd, '.planning', 'features', 'AUTO.json.lock')), false);
-  });
-});
-
-describe('auto-run — post-verify hardening (skill text)', () => {
-  const skill = readSrc('skills/auto/SKILL.md');
-
-  it('the branch guard ends any record an earlier run left', () => {
-    const start = skill.indexOf('## Branch guard');
-    const guard = skill.slice(start, skill.indexOf('## Record the run'));
-    assert.match(guard, /auto-run\.cjs" end \{name\}/);
-  });
-
-  it('git worktree add is not run a second time for a worktree-started idea', () => {
-    assert.match(skill, /`git worktree add` has already run: skip all three commands/);
-  });
-
-  it('the continue row of Route is capped', () => {
-    const route = skill.slice(skill.indexOf('## Route'), skill.indexOf('## Finish'));
-    assert.match(route, /bump \{name\} continueRounds --cap 5/);
-  });
-
-  it('the skill stays under the size cap', () => {
-    assert.ok(Buffer.byteLength(skill, 'utf8') < 20000);
   });
 });

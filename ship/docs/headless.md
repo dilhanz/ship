@@ -11,10 +11,13 @@ The contract of record for `/ship:go --headless`. The go skill conforms to this 
 ```
 
 - **Explicit flag only.** There is no environment-variable detection (`SHIP_HEADLESS` does not exist). The caller controls its own invocation and passes the flag deliberately.
-- **`--headless` implies `--auto`.** A run with nobody present cannot answer "Ready to build?" either; one flag expresses the whole unattended contract.
-- **`--fix-rounds {n}`** (0–3, default 2 under `--headless`) bounds how many fix rounds go runs after a verify FAIL before reporting `verify-fail` — see §8.
-- **Any argument order.** `--headless`, `--auto`, and the feature name may appear in any order; flags are stripped before the feature name is resolved.
-- **`--auto` alone keeps its attended-but-hands-off meaning**: the build gate is skipped but NEEDS_INPUT is still asked interactively. Only `--headless` degrades the interactive points.
+- **No build gate.** The "Ready to build?" gate is off unless `--confirm` is passed, and `--confirm` is ignored under `--headless`: one flag expresses the whole unattended contract.
+- **`--auto` is accepted and ignored.** It used to skip the build gate. Existing callers that pass it keep working.
+- **`--pr` is refused.** A run given both `--headless` and `--pr` terminates as `error` before doing anything: a pull request is never opened unattended (§8).
+- **The feature must already exist in the current checkout.** A headless run never brainstorms and never changes checkout; an idea, a ledger row with no folder, or a feature that lives in another worktree terminates as `error`.
+- **`--fix-rounds {n}`** (0–3, default 2) bounds how many fix rounds go runs after a verify FAIL before reporting `verify-fail` — see §8.
+- **Any argument order.** The flags and the feature name may appear in any order; flags are stripped before the feature name is resolved.
+- **Only `--headless` degrades the interactive points.** Without it, NEEDS_INPUT and a builder's NEEDS_CONTEXT are asked interactively.
 
 ## 2. Run completion — the turn never ends mid-workflow
 
@@ -179,5 +182,6 @@ The caller (or a human) fills each `**Answer:**` line and re-invokes `/ship:go -
 
 ## 9. Compatibility
 
-- Interactive (non-headless) runs never write OUTCOME.json or QUESTIONS.md — behavior without `--headless` is byte-identical to a Ship without this contract.
+- Interactive (non-headless) runs never write OUTCOME.json or QUESTIONS.md.
+- Every run, headless or not, keeps a run record at `.planning/features/{name}/AUTO.json` while it is in flight and deletes it as it ends. It is not part of this contract: callers ignore it, and one left behind only means a run died mid-flight, which the missing OUTCOME.json already says.
 - Callers' prompt-level contracts (e.g. a wrapper prompt's park instructions) remain the fallback for older Ship versions; this contract supersedes them when present. Ship-side changes must not require a lockstep caller release.
