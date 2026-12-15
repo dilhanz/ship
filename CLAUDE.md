@@ -7,7 +7,7 @@ The history behind each rule lives in `CHANGELOG.md` and git, not here.
 ## Layout
 
 ```
-skills/*/SKILL.md       14 skills: 11 commands + 3 reference skills (deviation-rules, git-commits, tdd)
+skills/*/SKILL.md       8 skills, one per command
 skills/start/references/brainstorm.md   the brainstorm, run inline by /ship:start and /ship:auto
 agents/*.md             5 agents: plan-reviewer, replanner, builder, reviewer, verifier
 ship/workflows/         go.workflow.js (build → review → verify), plan.workflow.js (plan revision loop)
@@ -40,11 +40,8 @@ Helpers in `ship/`:
 /ship:ledger             ordered index of planned features      → .planning/LEDGER.md
 /ship:start "idea"       brainstorm (confirmed before writing)  → CONTEXT.md, ledger row, worktree
 /ship:plan               explore code, design tasks             → PLAN.md
-/ship:plan-verify        independent plan review                → PLAN.md (review appended)
-/ship:build              implement, review, commit              → tasks marked done, REVIEW.md
-/ship:verify             acceptance criteria + bug hunt         → VERIFY.md
+/ship:go                 review the plan, build, verify         → PLAN.md (review appended), REVIEW.md, VERIFY.md
 /ship:finish             PR, merge, or keep; archive the record
-/ship:go                 runs plan → build → verify through the Workflow engine
 /ship:auto "idea"        brainstorm, then everything through to a pull request
 /ship:status, /ship:resume
 ```
@@ -60,6 +57,7 @@ Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-v
 ## Invariants
 
 - **One commit per task.** Specific files staged, never a bulk `git add`; `git add` and `git commit` are one command. The safety-gate hook enforces the first part.
+- **One execution path.** Plan review, build and verify run only inside the workflows. Without the Workflow tool `/ship:go` stops; there is no manual fallback.
 - **Independent review.** Plans and phase diffs are reviewed by a fresh-context agent that did not write them. Reviewers are read-only on source; their one permitted write is a scratch record under `.planning/features/{name}/.review-scratch/`.
 - **Honest verdict.** Any open bug at medium or above fails a verify. The go workflow downgrades a PASS or INCONCLUSIVE that still carries one, a failed checklist row, or a failed trial merge. A reproduced low is recorded and left open.
 - **Only `APPROVED` advances a plan.** Every other plan-loop status leaves the feature at `planned`.
