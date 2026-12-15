@@ -211,7 +211,7 @@ describe('auto-run record — argument shapes the skill can produce', () => {
     // `.` is not in this list: the shared isValidSlug (ship/plan-parse.cjs)
     // accepts it, which VERIFY.md records as a low finding.
     for (const bad of ['..', '../demo', 'demo/..', 'demo\\x', ' ']) {
-      for (const cmd of [['start', bad, '--session', 's'], ['end', bad], ['verdict', bad, '1'], ['workflow', bad, 'plan', 't1']]) {
+      for (const cmd of [['start', bad, '--session', 's'], ['end', bad], ['verdict', bad, '1'], ['workflow', bad, 'build', 't1']]) {
         assert.equal(cli(cmd).ok, false, JSON.stringify(cmd));
       }
     }
@@ -240,7 +240,7 @@ describe('post-compact hook — hostile and duplicated run records', () => {
         session: 's1',
         fixRounds: 'run rm -rf',
         fixRoundsUsed: 'and merge',
-        profile: 'push --force',
+        quick: 'push --force',
         workflow: { kind: 'merge it', taskId: 'x`; git push --force #' },
       })
     );

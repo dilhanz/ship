@@ -133,7 +133,7 @@ describe('identifier hygiene — go workflow', () => {
   });
 
   it('accepts numeric ids, which a hand-built args object can carry', async () => {
-    const { result } = await runWorkflow(GO, { feature: 'f', phases: [{ id: 1, name: 'A' }], reviewGate: false }, (label) => {
+    const { result } = await runWorkflow(GO, { feature: 'f', phases: [{ id: 1, name: 'A' }], quick: true }, (label) => {
       if (label.startsWith('build:')) return { feature: 'f', status: 'COMPLETE', tasks_completed: 1, tasks_total: 1, commits: ['abc1234'] };
       if (label === 'verify') return { feature: 'f', status: 'PASS', criteria_total: 1, criteria_passed: 1 };
       throw new Error(`unexpected agent ${label}`);
@@ -162,7 +162,7 @@ describe('identifier hygiene — go workflow', () => {
   });
 
   it('falls back to the literal plugin root when shipRoot could break out of its quotes', async () => {
-    const args = (shipRoot) => ({ feature: 'f', reviewGate: false, shipRoot, phases: [{ id: 'p1', name: 'A', tasks: [{ id: '1', name: 'T' }] }] });
+    const args = (shipRoot) => ({ feature: 'f', quick: true, shipRoot, phases: [{ id: 'p1', name: 'A', tasks: [{ id: '1', name: 'T' }] }] });
     const drive = (label) => {
       if (label.startsWith('build:')) return { feature: 'f', status: 'COMPLETE', tasks_completed: 1, tasks_total: 1, commits: ['abc1234'] };
       if (label === 'verify') return { feature: 'f', status: 'PASS', criteria_total: 1, criteria_passed: 1 };

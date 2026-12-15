@@ -3,7 +3,7 @@ name: go
 description: Use when you want to take a feature (an idea, a ledger row, or one already in flight) through plan, build and verify, and with --pr on to a pull request
 effort: medium
 allowed-tools: Read, Write, Edit, WebSearch, WebFetch, Bash, Glob, Grep, Agent, Workflow, TaskStop, ToolSearch, Skill, AskUserQuestion, EnterWorktree
-argument-hint: "[\"idea\" | feature-name] [--pr] [--confirm] [--headless] [--profile <quick|standard|thorough>] [--fix-rounds <n>]"
+argument-hint: "[\"idea\" | feature-name] [--pr] [--confirm] [--headless] [--quick] [--fix-rounds <n>]"
 ---
 
 Run everything that remains for one feature: plan, plan review, build, verify and fix rounds, stopping when the feature is verified. It starts from a quoted idea (brainstormed first), a ledger row that has no folder yet, or a feature already in flight, and it picks up an in-flight feature wherever its status says it stopped. Planning and plan revision run inline here, the plan review runs in one fresh-context agent, and the build→verify spine runs in a Workflow, so per-agent output never enters this conversation.
@@ -16,7 +16,7 @@ The run spans several turns. Whenever it continues (a workflow notification, a s
 - `--confirm`: stop at a "Ready to build?" gate before the build (section 3). Without it the build starts as soon as the plan is approved.
 - `--headless`: for unattended runs (e.g. a spawned `claude -p`) where no interactive prompt can fire. It degrades every interactive point deterministically per the contract in `${CLAUDE_PLUGIN_ROOT}/ship/docs/headless.md` — read that file when the flag is present; it is the contract of record for QUESTIONS.md, OUTCOME.json, the outcome vocabulary, and the workflow wait rule below. `--pr` is refused under `--headless`: terminate as `error` before anything else runs, with detail "`--pr` is not available under `--headless`: a pull request is never opened unattended".
 - `--fix-rounds {n}`: the fix-round budget, a whole number 0–3, default 2 (section 6b). `0` stops at the first verify FAIL.
-- `--profile {value}`: section 1b.
+- `--quick`: skip the per-phase review and narrow verification to the acceptance criteria. It suits a trivial, small-diff change whose criteria are test-backed, and nothing else. `--profile quick` is accepted as the same flag; any other `--profile` value is ignored.
 - `--auto`: accepted and ignored. It used to skip the build gate, which is now off unless `--confirm` is passed.
 - `--resume`: internal, passed only by the compaction hook. It keeps the run record's counters.
 
@@ -52,14 +52,12 @@ So under `--headless`, after EVERY Workflow invocation in this skill (section 5'
    ```
 
    Do not wait any other way. There is no `TaskOutput` tool in current Claude Code builds, so a rule that needs one leaves nothing to block on. `run_in_background` Bash and `Monitor` return at once, so the turn ends and `claude -p` exits anyway. And the `"type":"result"` lines in the workflow's `journal.jsonl` mark individual agents finishing, not the workflow, so watching them ends the wait early. `TaskStop` may be a deferred tool. Load it with `ToolSearch` using `select:TaskStop` before step 5 needs it.
-4. Read the line the call prints. A build spine routinely outlasts ten minutes, so one call is not enough: while the status is still running, repeat step 3 (the call printed `RUNNING`) — up to **12 calls** (a 2-hour ceiling). On `DONE`, read the file it names. Its `result` field is the workflow's own return value: the same `{ feature, stoppedAt, completed, verdict, salvageEvents }` object a notification would carry. Reconcile from that; do not wait for a separate notification on top of it. If a completion notification lands between calls, reconcile from its `<result>`, or from its `<output-file>` when that result is cut short. The payload is a compact summary, not an agent transcript, so reading it costs nothing.
+4. Read the line the call prints. A build spine routinely outlasts ten minutes, so one call is not enough: while the status is still running, repeat step 3 (the call printed `RUNNING`) — up to **12 calls** (a 2-hour ceiling). On `DONE`, the file it names holds the workflow's result: pass that file to section 6's reconcile command. Do not wait for a separate notification on top of it. If a completion notification lands between calls, reconcile from its `<output-file>`.
 5. If the ceiling is reached with the task still running, call `TaskStop` on the Task ID **before** terminating, then terminate as `error` per section 6 with detail `workflow exceeded the 2-hour headless wait cap`. Stopping first is what holds the guarantee that nothing is still writing to the worktree once the run returns.
-
-The structured result you then reconcile is unchanged — only *when* you receive it changes.
 
 ## 1. Resolve the Start
 
-First parse flags out of `$ARGUMENTS`, in any argument order: strip `--pr`, `--confirm`, `--headless`, `--auto` and `--resume`, recording whether each was present. Strip `--profile {value}` in the same pass (both the `--profile quick` and `--profile=quick` forms), recording the value for section 1b, and `--fix-rounds {n}` the same way; it must be a whole number 0–3, and any other value is treated as absent. Whatever remains is the **start text**.
+First parse flags out of `$ARGUMENTS`, in any argument order: strip `--pr`, `--confirm`, `--headless`, `--auto` and `--resume`, recording whether each was present. Strip `--quick` the same way, and `--profile {value}` (both the `--profile quick` and `--profile=quick` forms), which counts as `--quick` when the value is `quick`. Strip `--fix-rounds {n}`; it must be a whole number 0–3, and any other value is treated as absent. Whatever remains is the **start text**.
 
 Run the lookup, always unfiltered (never put a name on the command line: a filtered call answers a typo with an empty map, which reads as "no features exist"), and parse its one line of JSON:
 
@@ -87,7 +85,7 @@ If `git worktree add` or `EnterWorktree` fails under `--pr`, stop, leave the fea
 
 **Under `--headless`** resolution never asks, never brainstorms and never changes checkout. Only two starts are valid: a slug that is in flight with `here` true, or an empty start text with exactly one unfinished feature here. Anything else terminates with outcome `error` and a detail line naming the problem (per the headless termination rule in section 6).
 
-**Headless preamble:** when `--headless` is present, immediately after resolving the feature delete `.planning/features/{name}/OUTCOME.json` if it exists — the run's first act. A fresh one is written as the run's last act, so a missing file after the process exits signals a mid-flight death. From here on, every terminal path in this skill must end via the **headless termination** rule defined in section 6.
+**Headless preamble:** when `--headless` is present, immediately after resolving the feature run `node "${CLAUDE_PLUGIN_ROOT}/ship/record.cjs" outcome {name} clear`, which deletes `.planning/features/{name}/OUTCOME.json` — the run's first act. A fresh one is written as the run's last act, so a missing file after the process exits signals a mid-flight death. From here on, every terminal path in this skill must end via the **headless termination** rule defined in section 6.
 
 ## 1a. Record the Run
 
@@ -108,39 +106,21 @@ The guard **fails** when `BRANCH` equals `BASE`, equals a non-empty `ORIGIN_DEFA
 node "${CLAUDE_PLUGIN_ROOT}/ship/auto-run.cjs" start {name} --session "${CLAUDE_SESSION_ID}"
 ```
 
-Append `--pr` when it was passed, `--fix-rounds {n}` and `--profile {value}` when they were given, and `--resume` when it was passed. The helper prints `{ ok, resumed, record }`. The record (`.planning/features/{name}/AUTO.json`) holds the fix-round counters and any workflow in flight, and it is what the compaction hook re-injects so the run survives a compaction. Without `--resume` the counters start fresh. `ok: false` → stop and report its `warning`.
+Append `--pr` and `--quick` when they were passed, `--fix-rounds {n}` when it was given, and `--resume` when it was passed. On a `--resume`, `record.quick` stands in for the flag. The helper prints `{ ok, resumed, record }`. The record (`.planning/features/{name}/AUTO.json`) holds the fix-round counters and any workflow in flight, and it is what the compaction hook re-injects so the run survives a compaction. Without `--resume` the counters start fresh. `ok: false` → stop and report its `warning`.
 
 Two rules follow from it, and they hold in every mode:
 
 - **Around every Workflow invocation:** right after invoking, run `node "${CLAUDE_PLUGIN_ROOT}/ship/auto-run.cjs" workflow {name} build {task-id}`; once that workflow's result is reconciled, run `node "${CLAUDE_PLUGIN_ROOT}/ship/auto-run.cjs" workflow {name} clear`.
 - **At every ending:** when this skill's run ends (a report, a stop, any plan-review terminal, a headless termination), run `node "${CLAUDE_PLUGIN_ROOT}/ship/auto-run.cjs" end {name}` so a later compaction does not restore a finished run. A turn that ends only to wait for a workflow is not an ending. Section 7's `--pr` path is the one exception: there the archive deletes the record.
 
-## 1b. Resolve the Workflow Profile
-
-Once the feature name is resolved, resolve the workflow profile for this run:
-
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/ship/resolve-profile.cjs" {name}
-# with the flag present, append it:
-node "${CLAUDE_PLUGIN_ROOT}/ship/resolve-profile.cjs" {name} --profile {value}
-```
-
-It prints a single line of JSON: `{ profile, source, warning, knobs: { reviewGate, verifyDepth, maxBuildRounds, maxPlanRounds } }`. Parse it. `maxPlanRounds` is no longer used: the plan review has no loop.
-
-**Precedence: flag > CONTEXT.md `profile:` frontmatter > standard.** An absent field resolves to `standard`, which is exactly today's behavior; an unrecognized value resolves to `standard` with a `warning`. The helper always exits 0 with valid JSON — resolution never asks a question and never stops the run.
-
-If `warning` is non-null, surface it: interactively, say it before continuing; under `--headless`, include it in the final report and `detail`.
-
-The resolved `knobs` feed the workflow `args` in section 5. On `standard` every knob equals today's constant, so a standard run is byte-identical to a run from before profiles existed.
-
-## 1c. Check the Workflow Tool
+## 1b. Check the Workflow Tool
 
 Section 5 needs the Workflow tool, and a session does not always have it: some sessions (worktree sessions most often) start without it, so `Workflow` is neither in the tool list nor returned by `ToolSearch`. Check once, before routing: if `Workflow` is not in your tool list, run `ToolSearch` with `select:Workflow`. If it is still not available, stop:
 
 - Say: "The Workflow tool is not available in this session, so /ship:go cannot run here. Start a new session (from the main checkout if this one is a worktree session) and run /ship:go {name} again." Change nothing: CONTEXT.md keeps its status. Under `--headless`, terminate as `error` with the same line as `detail`.
 - **Never hand-run the workflow instead.** Do not invoke the builder, reviewer or verifier agents directly, and do not write REVIEW.md entries or a verdict yourself. The workflow script's guards (blocking findings, verdict downgrade, salvage) exist only inside it, and there is no second implementation.
 
-## 1d. Resume a Recorded Workflow
+## 1c. Resume a Recorded Workflow
 
 Only when the run record's `workflow` is set, which means a compaction happened while a workflow was in flight. Do not launch another workflow. Look for its result:
 
@@ -259,10 +239,7 @@ Workflow({
   args: {
     feature: "{name}",
     phases: [ {id, name, tasks}, ... ],
-    profile: "{profile}",
-    reviewGate: {knobs.reviewGate},
-    verifyDepth: "{knobs.verifyDepth}",
-    maxBuildRounds: {knobs.maxBuildRounds},
+    quick: {true | false},
     syncMain: true,
     shipRoot: "${CLAUDE_PLUGIN_ROOT}"
   }
@@ -273,61 +250,60 @@ Workflow({
 
 A phase that carries `tasks` (from section 4) is built by one fresh, brief-fed builder per pending task; a phase without a task list is built by one builder for the whole phase. `shipRoot` is the absolute plugin root: it is how the workflow's agents find the brief, tick and review-package scripts (`ship/task-brief.cjs`, `ship/tick.cjs`, `ship/review-package.cjs`).
 
-The four policy fields come from section 1b. Pass them as **real JSON values** — `reviewGate` a boolean, `maxBuildRounds` a number, `profile`/`verifyDepth` strings. `profile` is display-only (it labels records); the other three drive behavior, and each defaults inside the workflow to today's value when absent.
+`quick` is `true` only when `--quick` was passed (or the resumed record says so). Pass it as a real JSON boolean. A quick run has no per-phase reviewer and its verifier checks the acceptance criteria, the carried findings, the trial merge and the repo checklist, and skips the discretionary bug hunt.
 
 Under `--headless`, block on the returned Task ID before reading the result — see **Headless workflow wait** above. This is the invocation the wait rule exists for: the build→verify spine is the long one, and a headless turn that ends here strands it. Interactively, behave as before — report that it is running and end the turn.
 
-The workflow builds each phase (one brief-fed builder per task, or one builder for the whole phase when it has no task list → reviewer re-verify+review → one fix round for blocking findings — critical/high, a medium the reviewer reproduced, or, in a `fix-{n}` phase, any finding marked `fix_class` (another occurrence of the defect class a fix task repairs) — → re-review), then runs the merged verifier (acceptance criteria + adversarial bug hunt → VERIFY.md). It returns `{ feature, stoppedAt, completed, verdict, salvageEvents, sync }`. `sync` is the `sync:main` result — `outcome` (`up-to-date`, `merged`, `conflict-aborted`, `not-runnable`), `target`, `commit`, `conflicted_files`, `notes` — or null when the step did not run or returned nothing. Agent output stays inside the workflow — you receive only this structured result.
-
-`salvageEvents` is one entry per salvage retry — `{ agent, record, outcome }`, where `outcome` is `adopted`, `rejected`, `unknown`, or `no-result`. It is empty on a run where nothing was lost in transit, which is the common case.
-
-Each phase in `completed` carries the review's own evidence — `verifyRuns` and `filesReviewed` — alongside its `findings`, plus `builderEvidence`: the per-task `verify_evidence` the builders recorded (empty for a phase built without a task list). In a per-task phase the reviewer reads one review-package file and does not re-run the verify commands builders recorded with exit 0, so `verifyRuns` holds only the reviewer's own runs. A fix round that lands no commits gets no re-review (there would be no diff to read, and an approving re-review over an empty tree would read as "fixed"); its findings come back `unresolved` with a concern instead.
-
-A builder that runs out of turn budget mid-phase does not stop the run: the workflow continues the phase with fresh builders (up to 5 rounds) as long as tasks keep landing, and reports the round count per phase as `builderRounds` (in per-task mode the round cap applies per task, and `builderRounds` is the maximum any single task needed). It only stops when a whole round lands nothing new.
+The workflow builds each phase (a builder per task, then a reviewer that re-verifies and reads the diff, then one fix round for blocking findings and a re-review), merges main in, and runs the verifier, which writes VERIFY.md. A builder that runs out of turn budget is continued by fresh builders, up to 5 rounds, while tasks keep landing. Agent output stays inside the workflow: what comes back is one structured result, and section 6 hands it to a helper.
 
 ## 6. Reconcile & Report
 
-From the returned result:
+The workflow's result is applied to the feature record by a helper, never by hand. Give it the file that holds the result: the task's output file (the completion notification's `<output-file>`, or the file the headless wait printed). When the result exists only in the conversation, Write it as JSON to `.planning/features/{name}/.go-result.json` and pass that path; the helper deletes it.
 
-1. For each phase in `completed`, mark its `<phase>` `status="done"` in PLAN.md (skip the `all` pseudo-phase).
-2. Persist review findings to `.planning/features/{name}/REVIEW.md` (create on first append): a `## Phase {id} — {phase-name} (round 1)` heading with `Status: {reviewStatus}`, then the two evidence lines from `verifyRuns` and `filesReviewed` — `Verify: {N} re-run — {P} pass, {F} fail, {X} not runnable` (counting only the reviewer's own runs, never the builders') and `Reviewed: {M} file(s)` — then, when the phase's `builderEvidence` is non-empty, a third line after `Reviewed:`, `Builder evidence: {K} task(s) — {P} exit 0, {F} non-zero` — then one line per finding: `- [{severity}] {file}: {description} — {marker}`. Marker: `new (round 2)` if the finding appears in that phase's `introducedByFix` list; `unresolved` if it appears in `unresolved`; `fixed in fix round` for other blocking findings (critical/high, a medium with `reproduced: true`, or any finding with `fix_class: true`) when `fixApplied` is true; `recorded` otherwise. Keep the `[{severity}]` tag exactly as is (audits parse it); a finding with `reproduced: true` appends ` (reproduced)` to its description, and one with `sites` appends ` — sites: {sites joined by ", "}`, both before the marker. Write the heading and evidence lines for **every** phase, including ones with an empty `findings` array — a phase approved with `Verify: 0 re-run` and `Reviewed: 0 file(s)` is exactly the record worth keeping, and `reviewStatus: SKIPPED` must appear as `Status: SKIPPED` so REVIEW.md durably records that the diff went unreviewed.
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/ship/record.cjs" reconcile {name} --result {file}
+```
 
-   **Skipped by profile:** when a phase's `reviewStatus` is `SKIPPED_BY_PROFILE`, write `Status: SKIPPED (profile: {profile})` and, in place of the two evidence lines, the single line `Review skipped by profile — no reviewer ran by design.` This is deliberately distinct from a bare `Status: SKIPPED`, which continues to mean the review was supposed to run and failed. An audit must be able to tell a traded-away review from a broken one.
+It marks each completed `<phase>` done in PLAN.md, appends the phase reviews to REVIEW.md, deletes `.review-scratch/`, and settles CONTEXT.md's status: `done` on PASS or INCONCLUSIVE, `plan-verified` on FAIL, `built` when there is no verdict and nothing stopped, unchanged on a stop. For a verdict the workflow downgraded (a PASS or INCONCLUSIVE that still carried an open bug, a failed checklist row or a failed trial merge) it also rewrites VERIFY.md's `**Overall Status:**` line and appends the pending fix phase to PLAN.md, because the verifier wrote neither. A second call for the same result changes nothing and says `repeated: true`.
 
-   **Round 2:** when a phase's `rereviewStatus` is non-null, a re-review ran — append a second block for the phase, `## Phase {id} — {phase-name} (round 2)`, with `Status: {rereviewStatus}` and the same two evidence lines built from `rereviewVerifyRuns` and `rereviewFilesReviewed`, then one line per entry in `rereviewFindings`: `new (round 2)` if it appears in `introducedByFix` (checked first — it is a subset of `unresolved`, so the other order would never label anything new), `unresolved` if it appears in `unresolved`, `recorded` otherwise. A re-review whose two evidence lines both read zero is the record of a rubber stamp — the workflow has already kept that phase's findings `unresolved` and raised a concern, and the block is what lets a reader see why.
-3. Delete `.planning/features/{name}/.review-scratch/` if it exists. It is the reviewers' crash-recovery cache for the run that just finished — once REVIEW.md carries the findings, a stale scratch file would let a future run's salvage retry report findings from the wrong build.
-4. Collect any per-phase `unresolved` review findings (blocking findings that survived the fix round) and builder `concerns` across `completed`. These must be surfaced in the report below — a phase is marked `done` even when it carries unresolved findings (one fix round only, the verifier is the backstop), so the user needs to see them.
+It prints one line of JSON:
 
-   The workflow already handed those findings to the verifier in its prompt, as mandatory Stage 2b targets, and every phase's `recorded` findings (medium/low, from the review and the re-review) as located targets — REVIEW.md is written here, *after* the workflow returns, so on this path the verifier could not have read any of them off disk. That ordering is why the handoff lives in the prompt. When a `verdict` is present, cross-check it: an unresolved critical/high finding should appear in VERIFY.md's Carried Review Findings table as reproduced, not reproduced, or not testable, and so should each `recorded` finding. If the table is missing or does not account for one, say so in the report — the backstop did not close.
-5. **If `stoppedAt` is set** (a build phase returned `CHECKPOINT`, `NEEDS_CONTEXT`, `EXHAUSTED`, or `INFRASTRUCTURE`): leave CONTEXT.md `status: building` and report the blocker, including `stoppedAt.build.commits` — a stopped phase is usually partially built, and those commits are real. For `NEEDS_CONTEXT`, see **Builder needs context** below. For `EXHAUSTED`, the phase outlived several builders without finishing: report `tasks_completed / tasks_total`, and suggest re-running `/ship:go {name}` to continue or `/ship:plan {name}` to split the remaining tasks into smaller ones.
+```
+{ ok, state, status, verdict, downgradedFrom, failing, headlessOutcome,
+  phasesBuilt, phasesMarked, reviewFixes, criteria, bugs, fixPhase, fixTasks,
+  stopped, unresolved, concerns, quickSkipped, unsubstantiated,
+  builderRounds, sync, salvageEvents, repeated, warning }
+```
 
-   **`INFRASTRUCTURE`** — the run lost its connection to the API, or its usage window ran out: several consecutive agents died on a transport error (`ENOTFOUND`, `ECONNRESET`, a 5xx, an overload, a session limit) having done no work. The workflow recognises this two ways — by the thrown message when the harness passes the cause through, and, because it usually does not, by the outage's *shape*: a builder and its read-only progress probe dying together in two consecutive rounds, or a verifier, its salvage retry, and a one-call `canary:verify` connection check all dying in a row. Either way the `reason` says which. Nothing about the plan is wrong and every committed task is preserved. Leave CONTEXT.md `status: building`, report `stoppedAt.build.reason` (it names the actual transport error) and the commits that landed, and recommend re-running `/ship:go {name}`. Do **NOT** suggest splitting tasks into smaller ones or running `/ship:plan {name}` — that is `EXHAUSTED`'s advice, and giving it here is the exact confusion this status exists to end: an outage was previously reported as a spent turn budget, and operators went off resizing tasks that were fine. `stoppedAt.phase.id` may be `verify`, meaning the outage took the verifier rather than a build phase; the recommendation is the same.
-   **Builder needs context (`NEEDS_CONTEXT`)** — a task needs something that is in neither the plan nor the codebase, and `stoppedAt.build.missing` says what. The workflow cannot prompt mid-run, so the question is asked here and the workflow runs again. Under `--headless` and with `--pr` it is never asked: the run stops (`needs-context` under `--headless`).
+`ok: false` → stop and report the `warning` (under `--headless`, `error`). Surface a non-null `warning` on an `ok` result too. Then route on `state`:
 
-   1. Ask one AskUserQuestion built from `stoppedAt.build.missing`: "The builder needs this to continue: {missing}. How should it proceed?", header "Context". Offer 2-4 plausible options; the automatic Other option covers a free-form answer.
-   2. Record the answer where the next builder reads it: with Edit, append the line `Context from the user: {answer}` to the end of the stopped task's `<action>` in PLAN.md. The task id is in `stoppedAt.build.stopped_at`. A builder reads its task, not this conversation, so an answer left only here reaches nobody. Never write a secret into PLAN.md: when the answer is a credential, record where the builder finds it (an environment variable name, a file path) instead. Never edit CONTEXT.md here.
-   3. Go back to section 4: rebuild the pending phase list and run section 5's workflow again. Tasks already committed are marked done and are skipped.
+- **`pass`** → section 7.
+- **`fail`** → section 6b. A phase is marked done even when it carries `unresolved` review findings (one fix round only; the verifier is the backstop), so they go in the report. The workflow handed them to the verifier as mandatory targets: check that each appears in VERIFY.md's Carried Review Findings table, and say so in the report when one does not.
+- **`no-verdict`** → every phase built but the verifier produced no result. The status is now `built`. Check `git log` to confirm the build commits landed, and tell the user to re-run `/ship:go {name}`: from `built`, section 4 passes an empty phase list and the workflow goes straight to verify.
+- **`stopped`** → a build phase (or the verifier, when `stopped.phase` is `verify`) stopped. The status is left as it was. Report `stopped.status`, `stopped.reason` and `stopped.commits`: a stopped phase is usually partly built, and those commits are real.
+  - `EXHAUSTED`: the phase outlived several builders. Report `tasksCompleted / tasksTotal`, and suggest re-running `/ship:go {name}` to continue or `/ship:plan {name}` to split the remaining tasks.
+  - `INFRASTRUCTURE`: the connection to the API failed or the usage window ran out. Nothing about the plan is wrong and every committed task is kept. Recommend re-running `/ship:go {name}`. Do not suggest splitting tasks or replanning: that is `EXHAUSTED`'s advice.
+  - `CHECKPOINT`: report the conflict in `stopped.reason`; the decision is the user's.
+  - `NEEDS_CONTEXT`: see below.
 
-   Cap this at 2 questions per run. On a third `NEEDS_CONTEXT`, report it with `missing` and stop.
-6. **If a `verdict` is present:**
-   - **If `verdict.downgraded_from` is set**, the workflow overrode the verifier's PASS/INCONCLUSIVE because the result still carried Open bugs, a failed checklist item, or a failed trial merge (`verdict.downgrade_reason` names the counts). The verifier has already written `status: done` and no fix tasks, so reconcile here:
-     1. Set CONTEXT.md `status: plan-verified`.
-     2. In VERIFY.md, replace the `**Overall Status:**` line with `**Overall Status:** FAIL (downgraded by go workflow from {downgraded_from}: {downgrade_reason})`.
-     3. Append to PLAN.md a pending fix phase, `<phase id="fix-{n}" name="Verify fix round {n}" status="pending">` with the next unused `n` (for a flat plan with no `<phase>` elements, append bare tasks instead). Add one task per `verdict.bugs` entry whose severity is not `low` (a low is Left open — recorded, never a fix task), plus one per failed `verdict.checklist` row or failed `verdict.trial_merge` only when no `verdict.bugs` entry already covers it (the verifier records every FAIL row and failed trial merge as a bug too, so most are already covered — never write two tasks for one defect). Each task: `<name>Fix: {description}</name>`, `<files>` from the bug's `file` plus the file of every entry in its `sites`, `<action>` from its description plus evidence, naming every `sites` entry and the `pattern` (fix every occurrence of it in the feature's changed files, each with a test), and a `<verify>` that runs a command reproducing the evidence (the project test command when none is given). Task ids continue from the highest existing id, each with `status="pending"`.
-     Then report it as a FAIL.
-   - **Otherwise**, the verifier already set CONTEXT.md status (`done` on PASS/INCONCLUSIVE, `plan-verified` + fix tasks on FAIL). Report it.
-7. **If `verdict` is null and nothing stopped:** all phases built but the verifier produced no result (it crashed or was skipped — the workflow retries once, then degrades to null). Set CONTEXT.md `status: built`, check `git log` to confirm the build commits landed, and tell the user to re-run `/ship:go {name}`: with the status at `built`, section 4 passes an empty phase list and the workflow goes straight to verify.
+**Builder needs context (`NEEDS_CONTEXT`).** A task needs something that is in neither the plan nor the codebase, and `stopped.missing` says what. The workflow cannot prompt mid-run, so the question is asked here and the workflow runs again. Under `--headless` and with `--pr` it is never asked: the run stops.
+
+1. Ask one AskUserQuestion built from `stopped.missing`: "The builder needs this to continue: {missing}. How should it proceed?", header "Context". Offer 2-4 plausible options; the automatic Other option covers a free-form answer.
+2. Record the answer where the next builder reads it: with Edit, append the line `Context from the user: {answer}` to the end of the `<action>` of task `stopped.taskId` in PLAN.md. A builder reads its task, not this conversation. Never write a secret into PLAN.md: when the answer is a credential, record where the builder finds it (an environment variable name, a file path) instead. Never edit CONTEXT.md here.
+3. Go back to section 4: rebuild the pending phase list and run section 5's workflow again. Tasks already committed are marked done and are skipped.
+
+Cap this at 2 questions per run. On a third `NEEDS_CONTEXT`, report it with `missing` and stop.
 
 ## 6b. Fix Rounds
 
 Applies in every mode when the reconciled verdict is a FAIL (including a downgrade). Nearly every feature needs at least one fix round, so the run builds the fix phase it was just handed and verifies again, a bounded number of times, before it reports the FAIL.
 
-It does not apply when `stoppedAt` is set or the verdict is null: those are stops, reported as section 6 says.
+It does not apply to a `stopped` or `no-verdict` state: those are stops, reported as section 6 says.
 
-**Count the failing set** of the verdict: FAIL acceptance criteria, `verdict.bugs` entries whose severity is not `low`, FAIL `verdict.checklist` rows, and a FAIL `verdict.trial_merge`. Then let the helper decide:
+The reconcile summary's `failing` is the size of the failing set: FAIL acceptance criteria, open bugs above `low`, FAIL checklist rows, and a FAIL trial merge. Pass it to the helper that decides:
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/ship/auto-run.cjs" verdict {name} {count}
+node "${CLAUDE_PLUGIN_ROOT}/ship/auto-run.cjs" verdict {name} {failing}
 ```
 
 It prints `{ ok, next, reason, used, budget, trend }`. This is the one fix-round rule, and it lives in code: a round runs only while a budget round remains (`--fix-rounds {n}`, default **2**; `0` turns fix rounds off), PLAN.md has a pending fix task, and the failing set is strictly smaller than at the previous verify (the first is exempt). A round that does not shrink the set is not converging, and the decision belongs to the user.
@@ -345,37 +321,44 @@ A second call for the same VERIFY.md returns the same decision with `repeated: t
 
 Feature: {name}
 Final status: {status}
-[If the resolved profile is not `standard`:] Profile: {profile} (review gate: {on|off}, verify depth: {verifyDepth}, build rounds: {maxBuildRounds})
-Phases built: {N} / {total}   Review fixes applied: {count}
-Verify: {PASS | FAIL | INCONCLUSIVE | FAIL (downgraded from {downgraded_from}) — criteria_passed/criteria_total, bugs by severity}
+[With --quick:] Quick run: no per-phase review, verification narrowed to the acceptance criteria.
+Phases built: {phasesBuilt}   Review fixes applied: {reviewFixes}
+Verify: {PASS | FAIL | INCONCLUSIVE | FAIL (downgraded from {downgradedFrom}) — criteria.passed/criteria.total, bugs by severity}
 
-[If any unresolved review findings:] Unresolved review findings (marked done anyway, one fix round only — handed to the verifier as mandatory targets):
-- {phase id}: [{severity}] {file} — {description} → {verifier outcome from VERIFY.md, or "not accounted for in VERIFY.md"}
-[If any builder concerns:] Build concerns:
-- {phase id}: {concern}
+[If unresolved is non-empty:] Unresolved review findings (marked done anyway, one fix round only — handed to the verifier as mandatory targets):
+- {phase}: [{severity}] {file} — {description} → {verifier outcome from VERIFY.md, or "not accounted for in VERIFY.md"}
+[If concerns is non-empty:] Build concerns:
+- {phase}: {concern}
 [If sync is non-null:] Sync with main: {sync.outcome}{ — sync.commit}{ — conflicts left for the verifier: sync.conflicted_files when outcome is conflict-aborted}{ — sync.notes}
 [If salvageEvents is non-empty:] Salvage events:
 - {agent}: {record} → {adopted | rejected | unknown | no result}
-[If any phase whose reviewStatus is NOT `SKIPPED_BY_PROFILE` has an empty verifyRuns, empty filesReviewed and empty builderEvidence:] Unsubstantiated review verdicts: phase {id} approved with no verify re-runs, no builder evidence and no files reviewed. (A per-task phase that reviewed no files surfaces through its concern line.)
-[If any phase's reviewStatus is `SKIPPED_BY_PROFILE`:] Review gate off by profile ({profile}): no reviewer ran for phase(s) {ids} — the verifier was the only gate.
+[If unsubstantiated is non-empty:] Unsubstantiated review verdicts: phase {id} approved with no verify re-runs, no builder evidence and no files reviewed.
+[If quickSkipped is non-empty:] Review gate off (--quick): no reviewer ran for phase(s) {ids} — the verifier was the only gate.
 
 [If any fix round ran, or a FAIL stopped the run:] Fix rounds: {used} of {budget} — failing set {trend} ({why the loop stopped})
 [If verdict PASS/INCONCLUSIVE, without --pr:] Ready to finish — run /ship:finish (or I can run it now).
 [If verdict PASS/INCONCLUSIVE, with --pr, after section 7:] PR: {url}   Archived: .planning/archive/{name}   Ledger: moved to Shipped
 [If FAIL, including a downgraded verdict:] The last fix phase is pending in PLAN.md. Review it, then /ship:go {name} to continue.
 [On any ending short of a PR, with --pr:] Nothing was pushed and no PR was opened. Resume: /ship:go {name} --pr
-[If stoppedAt:] Stopped at phase {id}. Reason: {status}{, tasks_completed/tasks_total if EXHAUSTED}. Commits landed: {stoppedAt.build.commits}. Next: {suggested action}.
-   An `INFRASTRUCTURE` stop reports the transport cause from `stoppedAt.build.reason` and the `/ship:go {name}` re-run recommendation instead of task counts — the counts are not what stopped it.
-[If any phase has builderRounds > 1:] Note: phase {id} needed {builderRounds} builder rounds (tasks are large enough to outlive one turn budget; in per-task mode this is the most rounds any single task needed — a task outlived one builder's turn budget).
+[If stopped:] Stopped at phase {stopped.phase}. Reason: {stopped.status}{, tasksCompleted/tasksTotal if EXHAUSTED}. Commits landed: {stopped.commits}. Next: {suggested action}.
+[If builderRounds is non-empty:] Note: phase {phase} needed {rounds} builder rounds (a task outlived one builder's turn budget).
 ```
 
-An `adopted` salvage event is the machinery working — a lost result recovered for a few thousand tokens instead of a ~90k-token re-run; a `rejected` one means the record did not match this build and the work was redone from scratch. Surfacing both is what makes the next field audit a read of this report rather than a reconstruction from session transcripts.
+A fix round reports the totals of its own reconcile; the fix-round line carries the history. An `adopted` salvage event is the machinery working: a lost result recovered without a re-run. A `rejected` one means the record did not match this build and the work was redone.
 
 Under `--headless`, the fenced `ship_outcome` block (headless termination rule below) follows the GO COMPLETE report and is the final message's last content.
 
 ### Headless termination (every terminal path)
 
-Under `--headless`, EVERY terminal path in this skill — the resolution/`done` routing in sections 1–2, the plan-review terminals in 2a, build stops, verify verdicts, and errors — ends the same way. As the run's LAST act, write `.planning/features/{name}/OUTCOME.json` per the schema in **`ship/docs/headless.md` §4**, taking `outcome` from the table below and `status` from the settled CONTEXT.md. Then end the final message with a fenced block tagged `ship_outcome` containing the exact same JSON. Interactive runs never write this file.
+Under `--headless`, EVERY terminal path in this skill — the resolution and `done` routing in sections 1–2, the plan-review terminals in 2a, build stops, verify verdicts, and errors — ends the same way. As the run's LAST act, run:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/ship/record.cjs" outcome {name} {outcome} --detail "{one line}"
+```
+
+It writes `.planning/features/{name}/OUTCOME.json` per **`ship/docs/headless.md` §4** (the status comes from the settled CONTEXT.md, and `questions_file` is added on `needs-input`) and prints `{ ok, outcome }`. End the final message with a fenced block tagged `ship_outcome` containing that `outcome` object exactly. Keep the detail to plain text with no double quotes, backticks or dollar signs, since it sits inside a quoted shell argument. When no feature was resolved there is no directory to write to: end with the block alone, `outcome` `error`. Interactive runs never write this file.
+
+After a workflow, the outcome word is the reconcile summary's `headlessOutcome`. The whole vocabulary:
 
 | Terminal | Outcome |
 |----------|---------|
@@ -383,14 +366,11 @@ Under `--headless`, EVERY terminal path in this skill — the resolution/`done` 
 | Plan review `NEEDS_INPUT` | `needs-input` |
 | Plan review `UNRESOLVED` | `unresolved` |
 | Plan review `BLOCKED` | `blocked` |
-| Build `stoppedAt` NEEDS_CONTEXT | `needs-context` |
-| Build `stoppedAt` EXHAUSTED | `exhausted` |
-| Build `stoppedAt` CHECKPOINT | `checkpoint` |
-| Build `stoppedAt` INFRASTRUCTURE | `infrastructure` — CONTEXT.md stays `building`; the `detail` names the transport cause from `stoppedAt.build.reason` and the `/ship:go {name}` re-run. Never `exhausted`: nothing needs resizing |
-| Verdict PASS / INCONCLUSIVE | `done` |
-| Verdict FAIL, or a PASS/INCONCLUSIVE downgraded by the workflow (`downgraded_from` set) | `verify-fail` — fix tasks are already in PLAN.md (for a downgrade, the reconcile in section 6 wrote them). Terminal only once section 6b's helper answers `next: stop`; the `detail` carries the rounds used and the failing-set trend |
-| Null verdict, nothing stopped | `error` — CONTEXT.md is `built`; the `detail` names the `/ship:go {name}` re-run, which goes straight to verify |
-| Unrecoverable skill-level failure (workflow crash, unresolvable feature) | `error` |
+| `stopped`: NEEDS_CONTEXT / EXHAUSTED / CHECKPOINT / INFRASTRUCTURE | `needs-context` / `exhausted` / `checkpoint` / `infrastructure`. For `infrastructure` the `detail` names the transport cause from `stopped.reason` and the `/ship:go {name}` re-run |
+| `pass` | `done` |
+| `fail` | `verify-fail`, terminal only once section 6b's helper answers `next: stop`; the `detail` carries the rounds used and the failing-set trend |
+| `no-verdict` | `error` — the `detail` names the `/ship:go {name}` re-run, which goes straight to verify |
+| Unrecoverable skill-level failure (workflow crash, unresolvable feature, a helper's `ok: false`) | `error` |
 | Workflow still running at the 2-hour wait ceiling | `error` — call `TaskStop` on the Task ID first, then terminate |
 
 ## 7. Finish

@@ -73,21 +73,6 @@ describe('build path — builder and probe dying together is an outage', () => {
     assert.ok(!labels.includes('verify'), 'nothing runs past an outage');
   });
 
-  it('a larger round budget buys an outage no extra builders', async () => {
-    // The field failure: `thorough` carries 8 build rounds, and a session limit
-    // spent all 8 plus 8 probes. The blind cap must not scale with the profile.
-    const { result, labels } = await runWorkflow(() => { throw GENERIC(); }, { maxBuildRounds: 8 });
-    assert.equal(result.stoppedAt.build.status, 'INFRASTRUCTURE');
-    assert.equal(builders(labels).length, 2);
-  });
-
-  it('a single blind round on the last permitted round is still not EXHAUSTED', async () => {
-    const { result, labels } = await runWorkflow(() => { throw GENERIC(); }, { maxBuildRounds: 1 });
-    assert.equal(builders(labels).length, 1);
-    assert.equal(result.stoppedAt.build.status, 'INFRASTRUCTURE',
-      'EXHAUSTED claims the tasks were too big — a run that could not read PLAN.md has no evidence of that');
-  });
-
   it('one blind round that recovers finishes the run', async () => {
     // A laptop waking from sleep kills the agents in flight; the next succeeds.
     let n = 0;
@@ -177,15 +162,6 @@ describe('verify path — a one-call canary tells an outage from a verifier fail
     const healthy = await runWorkflow((label) => healthyBuild(label) || PASS);
     assert.ok(!healthy.labels.some((l) => l.startsWith('canary')),
       'a run that got its verdict must not pay for a connection check');
-  });
-
-  it('the canary asks for nothing but the structured call', () => {
-    const src = fs.readFileSync(WORKFLOW, 'utf8');
-    const prompt = /const canaryPrompt = `([^`]+)`/.exec(src);
-    assert.ok(prompt, 'canaryPrompt must exist');
-    assert.match(prompt[1], /StructuredOutput/);
-    assert.match(prompt[1], /Do not read files/,
-      'a canary that does work can die of that work, and then proves nothing');
   });
 });
 

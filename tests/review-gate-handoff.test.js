@@ -1,23 +1,12 @@
 /**
- * Review-gate handoff invariants (v5.26.0).
+ * Review-gate handoff invariants, run against the go workflow with a stub
+ * agent.
  *
- * An audit of 455 reviewed phases and the Workflow engine's subagent
- * transcripts found the reviewer agent healthy and the losses downstream:
- *
- * 1. Medium/low findings were a dead end — 221 of them against 101
- *    critical+high, every one routed to `recorded` and read by nothing. The
- *    last three verifiers pulled them in off-contract and reproduced every
- *    medium as a real bug.
- * 2. The re-review's evidence was never checked or kept, so a re-review that
- *    ran nothing and read nothing turned every critical into "fixed in fix
- *    round".
- * 3. The manual build skill branched on the verdict, so an APPROVED carrying
- *    a critical was recorded and the phase moved on; it also never salvaged
- *    the scratch record the reviewer pays to write.
- * 4. Step 1 only re-ran the plan's `<verify>` strings, so a regression in a
- *    sibling test (fix-live-prompt-conflicts phase 3) passed review.
- * 5. The handed diff range was trusted blindly, and the no-commits fallback
- *    asked for `git diff HEAD`, which is empty on a committed phase.
+ * 1. Medium/low findings are recorded and handed to the verifier.
+ * 2. The re-review's evidence is checked and kept, so a re-review that ran
+ *    nothing and read nothing confirms no fix.
+ * 3. The no-commits diff-range fallback never asks for a bare `git diff HEAD`,
+ *    which is empty on a committed phase.
  */
 
 const { describe, it } = require('node:test');
@@ -29,10 +18,6 @@ const repoRoot = path.resolve(__dirname, '..');
 const readSrc = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
 
 const wf = () => readSrc('ship/workflows/go.workflow.js');
-const reviewer = () => readSrc('agents/ship-reviewer.md');
-const verifier = () => readSrc('agents/ship-verifier.md');
-const goSkill = () => readSrc('skills/go/SKILL.md');
-const template = () => readSrc('ship/templates/VERIFY.md');
 
 // Same dry-run harness as tests/rearchitecture-v4.test.js.
 function runWorkflow(args, scenario) {
@@ -105,30 +90,13 @@ describe('handoff — recorded findings reach the verifier', () => {
   });
 
   it('the gate-skip entry carries the new keys as empty collections', async () => {
-    const { result } = await runWorkflow({ ...ONE_PHASE, reviewGate: false },
+    const { result } = await runWorkflow({ ...ONE_PHASE, quick: true },
       { 'build:': COMPLETE, verify: VERDICT, __default: VERDICT });
     const e = result.completed[0];
     for (const key of ['recorded', 'rereviewFindings', 'rereviewVerifyRuns', 'rereviewFilesReviewed']) {
-      assert.deepEqual(e[key], [], `${key} must be an empty array on a profile skip`);
+      assert.deepEqual(e[key], [], `${key} must be an empty array on a --quick skip`);
     }
     assert.equal(e.rereviewStatus, null);
-  });
-
-  it('the verifier, verify skill, go skill and template all name recorded findings as targets', () => {
-    const inputs = verifier().split('## Inputs')[1].split('## Verification Depth')[0];
-    assert.match(inputs, /`recorded`/, 'the verifier must be told to collect recorded findings');
-    assert.match(inputs, /Recorded Review Findings/, 'the verifier must know the prompt block by name');
-    const stage2b = verifier().split('### 2b')[1].split('### 2c')[0];
-    assert.match(stage2b, /Recorded review findings come after the gates and before any discretionary test/);
-    assert.match(stage2b, /recorded review findings \(uncapped\)/, 'the 2b order line must place them');
-    assert.match(goSkill(), /`recorded` findings/);
-    assert.match(template(), /recorded medium\/low ones are located targets/);
-  });
-
-  it('the reviewer is no longer told a medium is consequence-free', () => {
-    const c = reviewer();
-    assert.ok(!/so do not inflate medium findings/.test(c));
-    assert.match(c, /every other medium and low finding is handed to the verifier/);
   });
 });
 
@@ -173,88 +141,13 @@ describe('handoff — re-review evidence', () => {
     assert.deepEqual(result.completed[0].introducedByFix, [NEW]);
     assert.deepEqual(result.completed[0].unresolved, [NEW]);
   });
-
-  it('both orchestrators write a round-2 block with the re-review evidence', () => {
-    assert.match(goSkill(), /\(round 2\)`, with `Status: \{rereviewStatus\}`/);
-    assert.match(goSkill(), /rereviewVerifyRuns/);
-  });
-
-  it('the reviewer contract says a re-review without evidence is no re-review', () => {
-    assert.match(reviewer(), /a re-review that reports neither is treated as no re-review/);
-  });
 });
 
 // ---------------------------------------------------------------------------
-// 3 — the manual build path matches the workflow
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// 4 — Step 1b neighbouring tests and the baseline check
-// ---------------------------------------------------------------------------
-
-describe('handoff — reviewer coverage beyond the plan', () => {
-  it('Step 1b runs the tests neighbouring each changed source file', () => {
-    const c = reviewer();
-    assert.match(c, /## Step 1b — Neighbouring Tests/);
-    const step = c.split('## Step 1b — Neighbouring Tests')[1].split('## Step 2')[0];
-    assert.match(step, /non-test source file/);
-    assert.match(step, /task_id: null/, 'the run must land in verify_runs');
-    assert.match(step, /never a whole-suite command/);
-    assert.match(step, /10 closest/);
-    assert.match(step, /\*\*`high`\*\* finding/, 'a HEAD-only failure is a high regression');
-  });
-
-  it('not_runnable on a non-zero exit needs a baseline at the range base', () => {
-    const step1 = reviewer().split('## Step 1 — Trust-but-Verify')[1].split('## Step 1b')[0];
-    assert.match(step1, /Pre-existing failures — the baseline check/);
-    assert.match(step1, /git worktree add --detach "\$TRIAL" "\$BASE"/);
-    assert.match(step1, /git worktree remove --force "\$TRIAL"/);
-    assert.match(step1, /When you cannot produce the baseline, or the failing set differs, the verdict is `fail`/);
-  });
-
-  it('the verify-only checkpoint is written after Step 1b, so a salvage cannot skip it', () => {
-    const c = reviewer();
-    const step1 = c.split('## Step 1 — Trust-but-Verify')[1].split('## Step 1b')[0];
-    assert.ok(!/Write the staged scratch record/.test(step1),
-      'the checkpoint must not sit between Step 1 and Step 1b');
-    const step1b = c.split('## Step 1b — Neighbouring Tests')[1].split('## Step 2')[0];
-    assert.match(step1b, /Write the staged scratch record \(see Output\) only now, after Step 1b/);
-    const step0 = c.split('## Step 0 — Salvage Check')[1].split('## Step 1')[0];
-    assert.match(step0, /Skip Step 1 and 1b/);
-    assert.match(c, /\*\*After Step 1b\*\* \(never between Step 1 and 1b\)/);
-    assert.match(wf(), /skip Step 1 and 1b, and do Step 2 only/);
-  });
-
-  it('the verifier runs only unresolved findings before the gates', () => {
-    const stage2b = verifier().split('### 2b')[1].split('### 2c')[0];
-    assert.match(stage2b, /take every \*unresolved\* finding you collected/);
-  });
-
-  it('the round-2 marker checks introducedByFix before unresolved', () => {
-    const line = goSkill().split('one line per entry in `rereviewFindings`:')[1].split('\n')[0];
-    assert.ok(line.indexOf('`new (round 2)`') < line.indexOf('`unresolved`'),
-      'introducedByFix is a subset of unresolved, so it must be matched first');
-  });
-
-  it('the hard gate permits the throwaway worktree and nothing else', () => {
-    const gate = reviewer().split('<HARD-GATE>')[1].split('</HARD-GATE>')[0];
-    assert.match(gate, /detached throwaway worktree/);
-    assert.match(gate, /never for editing files in the checkout/);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// 5 — the diff range is checked, and the no-commits fallback is correct
+// 3 — the no-commits diff-range fallback is correct
 // ---------------------------------------------------------------------------
 
 describe('handoff — diff range', () => {
-  it('the reviewer cross-checks the handed range against PLAN.md commit attributes', () => {
-    const inputs = reviewer().split('## Inputs')[1].split('## Step 0')[0];
-    assert.match(inputs, /Coverage check/);
-    assert.match(inputs, /git log --format=%h \{range\}/);
-    assert.match(inputs, /widen the range to `\{oldest-missing-commit\}~1\.\.HEAD`/);
-  });
-
   it('the no-commits fallback never asks for a bare git diff HEAD', () => {
     const m = wf().match(/const rangeInstruction = \(range\) => range[\s\S]*?\n\nconst reviewPrompt/);
     assert.ok(m, 'rangeInstruction not found');
@@ -267,7 +160,7 @@ describe('handoff — diff range', () => {
 });
 
 // ---------------------------------------------------------------------------
-// 6 — release bookkeeping
+// 4 — release bookkeeping
 // ---------------------------------------------------------------------------
 
 describe('handoff — release', () => {

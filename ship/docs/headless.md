@@ -15,6 +15,7 @@ The contract of record for `/ship:go --headless`. The go skill conforms to this 
 - **`--auto` is accepted and ignored.** It used to skip the build gate. Existing callers that pass it keep working.
 - **`--pr` is refused.** A run given both `--headless` and `--pr` terminates as `error` before doing anything: a pull request is never opened unattended (§8).
 - **The feature must already exist in the current checkout.** A headless run never brainstorms and never changes checkout; an idea, a ledger row with no folder, or a feature that lives in another worktree terminates as `error`.
+- **`--quick`** skips the per-phase review and narrows verification to the acceptance criteria. `--profile quick` is accepted as the same flag; any other `--profile` value is ignored (profiles were removed in 6.0.0).
 - **`--fix-rounds {n}`** (0–3, default 2) bounds how many fix rounds go runs after a verify FAIL before reporting `verify-fail` — see §8.
 - **Any argument order.** The flags and the feature name may appear in any order; flags are stripped before the feature name is resolved.
 - **Only `--headless` degrades the interactive points.** Without it, NEEDS_INPUT and a builder's NEEDS_CONTEXT are asked interactively.

@@ -17,7 +17,7 @@ Per-criterion verdict ∈ {PASS, FAIL, INCONCLUSIVE}. INCONCLUSIVE means no runn
 
 ## Stage 2 — Bug Hunt & Quality
 
-(If this run was narrowed by profile: open this section with the line "Stage 2 narrowed by profile: criteria-only — discretionary bug hunt and anti-pattern scan skipped." copied verbatim — audits grep for that exact string, so do not paraphrase or reword it. Extra context goes in a following sentence. The Carried Review Findings table remains mandatory, and the Trial Merge and the repo checklist rows remain mandatory too; only the generic checklist rows are omitted.)
+(If this run was narrowed by --quick: open this section with the line "Stage 2 narrowed by --quick: criteria-only — discretionary bug hunt and anti-pattern scan skipped." copied verbatim — audits grep for that exact string, so do not paraphrase or reword it. Extra context goes in a following sentence. The Carried Review Findings table remains mandatory, and the Trial Merge and the repo checklist rows remain mandatory too; only the generic checklist rows are omitted.)
 
 ### Carried Review Findings
 

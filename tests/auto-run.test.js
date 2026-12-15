@@ -80,7 +80,7 @@ describe('auto-run record — lifecycle (module)', () => {
     assert.equal(r.ok, true);
     assert.equal(r.resumed, false);
     assert.deepEqual(Object.keys(r.record), [
-      'feature', 'session', 'pr', 'started', 'fixRounds', 'fixRoundsUsed', 'failingSets', 'profile', 'workflow',
+      'feature', 'session', 'pr', 'started', 'fixRounds', 'fixRoundsUsed', 'failingSets', 'quick', 'workflow',
     ]);
     assert.equal(r.record.feature, 'feat');
     assert.equal(r.record.session, 'sess-1');
@@ -88,7 +88,7 @@ describe('auto-run record — lifecycle (module)', () => {
     assert.equal(r.record.fixRoundsUsed, 0);
     assert.deepEqual(r.record.failingSets, []);
     assert.equal(r.record.pr, false);
-    assert.equal(r.record.profile, null);
+    assert.equal(r.record.quick, false);
     assert.equal(r.record.workflow, null);
     assert.equal(new Date(r.record.started).toISOString(), r.record.started, 'started is an ISO timestamp');
     assert.deepEqual(JSON.parse(fs.readFileSync(recordPath('feat'), 'utf8')), r.record);
@@ -125,7 +125,7 @@ describe('auto-run record — lifecycle (module)', () => {
     assert.deepEqual(autoRun.get('feat', { cwd: tmp }).record.workflow, { kind: 'build', taskId: 'task-9' });
 
     assert.equal(autoRun.setWorkflow('feat', 'deploy', 'task-9', { cwd: tmp }).ok, false, 'unknown kind');
-    assert.equal(autoRun.setWorkflow('feat', 'plan', '', { cwd: tmp }).ok, false, 'missing task id');
+    assert.equal(autoRun.setWorkflow('feat', 'build', '', { cwd: tmp }).ok, false, 'missing task id');
     assert.deepEqual(autoRun.get('feat', { cwd: tmp }).record.workflow, { kind: 'build', taskId: 'task-9' });
 
     assert.equal(autoRun.clearWorkflow('feat', { cwd: tmp }).ok, true);
@@ -145,7 +145,7 @@ describe('auto-run record — lifecycle (module)', () => {
   it('leaves no temp or lock file behind', () => {
     createFeature('feat');
     autoRun.start('feat', { cwd: tmp, session: 's' });
-    autoRun.setWorkflow('feat', 'plan', 't1', { cwd: tmp });
+    autoRun.setWorkflow('feat', 'build', 't1', { cwd: tmp });
     autoRun.verdict('feat', 3, { cwd: tmp });
     assert.deepEqual(fs.readdirSync(featureDir('feat')).sort(), ['AUTO.json', 'CONTEXT.md', 'PLAN.md']);
   });
@@ -163,7 +163,7 @@ describe('auto-run record — start flags', () => {
 
   it('--resume keeps the counters, a plain start resets them', () => {
     createFeature('feat');
-    const first = cli(['start', 'feat', '--session', 'sess-1', '--fix-rounds', '3', '--profile', 'quick']);
+    const first = cli(['start', 'feat', '--session', 'sess-1', '--fix-rounds', '3', '--quick']);
     assert.equal(first.ok, true);
     assert.equal(cli(['verdict', 'feat', '5']).next, 'fix-round');
     cli(['workflow', 'feat', 'build', 'wf-1']);
@@ -176,7 +176,7 @@ describe('auto-run record — start flags', () => {
     assert.deepEqual(resumed.record.failingSets, [5]);
     assert.equal(resumed.record.pr, false, 'a resume without --pr never gains it');
     assert.equal(resumed.record.fixRounds, 3);
-    assert.equal(resumed.record.profile, 'quick');
+    assert.equal(resumed.record.quick, true, 'a resume keeps --quick');
     assert.deepEqual(resumed.record.workflow, { kind: 'build', taskId: 'wf-1' });
     assert.equal(resumed.record.started, first.record.started);
 
@@ -185,7 +185,7 @@ describe('auto-run record — start flags', () => {
     assert.equal(fresh.record.fixRoundsUsed, 0);
     assert.deepEqual(fresh.record.failingSets, []);
     assert.equal(fresh.record.fixRounds, 2);
-    assert.equal(fresh.record.profile, null);
+    assert.equal(fresh.record.quick, false);
     assert.equal(fresh.record.workflow, null);
   });
 
@@ -196,11 +196,11 @@ describe('auto-run record — start flags', () => {
     assert.equal(kept.record.session, 'sess-1');
     assert.equal(kept.record.fixRounds, 1);
 
-    const overridden = cli(['start', 'feat', '--resume', '--fix-rounds=3', '--profile=thorough']);
+    const overridden = cli(['start', 'feat', '--resume', '--fix-rounds=3', '--quick']);
     assert.equal(overridden.resumed, true);
     assert.equal(overridden.record.session, 'sess-1');
     assert.equal(overridden.record.fixRounds, 3);
-    assert.equal(overridden.record.profile, 'thorough');
+    assert.equal(overridden.record.quick, true);
   });
 
   it('--resume falls back to a fresh record when none exists or it is unparseable', () => {

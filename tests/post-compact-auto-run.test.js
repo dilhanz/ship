@@ -70,7 +70,7 @@ function record(overrides) {
       fixRounds: 2,
       fixRoundsUsed: 1,
       failingSets: [5],
-      profile: null,
+      quick: false,
       workflow: null,
     },
     overrides || {}
@@ -323,12 +323,12 @@ describe('post-compact hook — in-flight /ship:go run', () => {
     const before = await runHook(tmp, { session_id: 'sess-e2e' });
 
     assert.equal(helper(['start', 'e2e-feature', '--session', 'sess-e2e', '--fix-rounds', '3']).ok, true);
-    assert.equal(helper(['workflow', 'e2e-feature', 'plan', 'task-7']).ok, true);
+    assert.equal(helper(['workflow', 'e2e-feature', 'build', 'task-7']).ok, true);
 
     const during = context(await runHook(tmp, { session_id: 'sess-e2e' }));
     assert.ok(during.includes(RESTORED));
     assert.ok(during.includes('`e2e-feature --resume`'));
-    assert.ok(during.includes('plan workflow (task `task-7`)'));
+    assert.ok(during.includes('build workflow (task `task-7`)'));
     assert.ok(during.includes('fix rounds used 0/3'));
 
     assert.equal(helper(['workflow', 'e2e-feature', 'clear']).ok, true);

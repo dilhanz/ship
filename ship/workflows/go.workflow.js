@@ -8,8 +8,7 @@ export const meta = {
 }
 
 // args: { feature: string, phases: [{ id, name }], keyFileContext?: string,
-//         profile?: string, reviewGate?: boolean, verifyDepth?: string, maxBuildRounds?: number,
-//         syncMain?: boolean, shipRoot?: string }
+//         quick?: boolean, syncMain?: boolean, shipRoot?: string }
 // `phases` is the list of pending phases the go skill extracted from PLAN.md, in order.
 // A flat (unphased) plan is passed as a single pseudo-phase { id: 'all', name: 'all' }.
 // A phase may carry `tasks: [{ id, name, docsOnly }]` — its pending tasks, from
@@ -19,8 +18,8 @@ export const meta = {
 // without a task list builds exactly as before (one builder for the phase).
 // `shipRoot` is the absolute plugin root the script paths hang off; absent, the
 // literal \${CLAUDE_PLUGIN_ROOT} is written into prompts for the agent's shell.
-// The policy knobs arrive pre-resolved from the go skill's profile resolution;
-// every one of them defaults to today's behavior when absent.
+// `quick` (the go skill's --quick flag) skips the per-phase review and narrows
+// verification to the acceptance criteria; absent, both run in full.
 //
 // Defensive: the Workflow runtime may deliver `args` as a JSON-encoded string
 // (sometimes double-encoded) instead of the parsed object the docs promise.
@@ -55,27 +54,23 @@ for (const ph of phases) {
   }
 }
 
-// Display-only: the profile name appears in reports and records, never in logic.
-const profileName = (parsedArgs && parsedArgs.profile) || null
-
 // How many builder agents a single phase may burn before we call it stuck.
 // Large tasks routinely exhaust one builder's turn budget after 2-3 tasks; the
 // work is committed and PLAN.md records it, so a fresh builder resumes cleanly.
-const MAX_BUILD_ROUNDS = Number(parsedArgs && parsedArgs.maxBuildRounds) || 5
+const MAX_BUILD_ROUNDS = 5
 
-// Explicit false only — anything else keeps the per-phase review gate on. The
-// string form is accepted because the go skill hand-builds args from prose
-const reviewGate = !(parsedArgs && (parsedArgs.reviewGate === false || parsedArgs.reviewGate === 'false'))
-
-// 'criteria-only' narrows Stage 2 of verification; anything else is full depth.
-const verifyDepth = (parsedArgs && parsedArgs.verifyDepth) === 'criteria-only' ? 'criteria-only' : 'full'
+// Explicit true only — anything else is a full run. The string form is
+// accepted because the go skill hand-builds args from prose. A quick run has
+// no per-phase review and a criteria-only verification.
+const quick = !!(parsedArgs && (parsedArgs.quick === true || parsedArgs.quick === 'true'))
+const reviewGate = !quick
+const verifyDepth = quick ? 'criteria-only' : 'full'
 
 // Explicit true only — merge main into the branch before verifying. A trial
-// merge that conflicts fails the verify, and on rpfs 7 of the FAILs in two
-// weeks were nothing but rows both sides appended to the same shared file;
-// each one cost a fix round and a full re-verify to resolve what a sync step
-// resolves for a few thousand tokens. The go skill always passes it; absent
-// means the previous behavior, like every other knob here.
+// merge that conflicts fails the verify, and many such FAILs were nothing but
+// rows both sides appended to the same shared file; each one cost a fix round
+// and a full re-verify to resolve what a sync step resolves for a few thousand
+// tokens. The go skill always passes it; absent means off.
 const syncMain = !!(parsedArgs && (parsedArgs.syncMain === true || parsedArgs.syncMain === 'true'))
 
 // Escaped even in a plain string: tests/structured-output-salvage.test.js bans
@@ -87,9 +82,8 @@ const givenShipRoot = parsedArgs && typeof parsedArgs.shipRoot === 'string' ? pa
 const shipRoot = givenShipRoot && !/["`$\r\n]/.test(givenShipRoot) ? givenShipRoot : DEFAULT_SHIP_ROOT
 
 // What gates a phase. A critical or high finding always does. A medium does
-// when the reviewer reproduced it with a command: the verifier reproduced 195
-// carried findings across 64 rpfs features, and every reproduced medium failed
-// the verify, so it went through a fix round and a full re-verify instead of
+// when the reviewer reproduced it with a command: in field data every
+// reproduced medium the verifier was handed failed the verify, so it went through a fix round and a full re-verify instead of
 // the in-phase fix round that costs a tenth of that while the builder still has
 // the context. An unreproduced medium keeps travelling to the verifier as a
 // located target — about 40% of carried findings did not reproduce, and gating
@@ -97,9 +91,8 @@ const shipRoot = givenShipRoot && !/["`$\r\n]/.test(givenShipRoot) ? givenShipRo
 //
 // A finding of any severity also gates when the reviewer marks it `fix_class`:
 // in a verify fix phase, another occurrence of the defect class one of the
-// phase's fix tasks was written to repair. On
-// rpfs finance-meter-readings, a verify fix task added the year to one "d MMM"
-// date; the phase reviewer saw the same year-less date one function over and
+// phase's fix tasks was written to repair. In one run a verify fix task added
+// the year to one "d MMM" date; the phase reviewer saw the same year-less date one function over and
 // recorded it as a low, the verifier raised it to a medium, and it cost a third
 // fix round and a third full verify. A sibling of the class under repair is not
 // a separate low-priority observation — it is the fix being incomplete.
@@ -646,10 +639,9 @@ const findingTags = (f) => [f.severity, f.reproduced === true ? 'reproduced' : n
 const findingExtras = (f) => `${f.pattern ? ` Pattern: ${f.pattern}.` : ''}${Array.isArray(f.sites) && f.sites.length ? ` Sites: ${f.sites.join(', ')}.` : ''}`
 const findingLine = (f) => `[${findingTags(f)}] ${f.file} — ${f.description}${findingExtras(f)}`
 
-// The sweep rule, stated once for the fix builder. On rpfs, 16 verify FAILs in
-// two weeks were the same defect at a call site the previous fix had not
-// touched — workorder-photos-closure-label fixed last-writer-wins saves one
-// method per round, through five verifies.
+// The sweep rule, stated once for the fix builder. Repeated verify FAILs were
+// often the same defect at a call site the previous fix had not touched, one
+// site per round.
 const sweepInstruction = `Fix the defect class, not the instance. Before you change anything for a finding, search this feature's changed files (${mergeBaseCmd}) for every other occurrence of the same pattern — the listed sites are where the reviewer found it, not a promise there are no others. Fix every occurrence, and cover each one with a test (one parametrized test is fine). Name every site you fixed in the commit body. An occurrence outside the changed files is pre-existing: leave it, and record it in your concerns.`
 
 const fixPrompt = (ph, findings) => `Fix review findings for feature: ${feature}
@@ -1049,7 +1041,7 @@ for (let i = 0; i < phases.length; i++) {
     break
   }
 
-  // Review gate off by profile: no reviewer, no fix round, no re-review. The
+  // Review gate off (--quick): no reviewer, no fix round, no re-review. The
   // entry carries empty collections (never nulls — the go skill's reconcile
   // filters and maps them) and a status distinct from the reconcile-side
   // 'SKIPPED', which means the review failed to run. A deliberate skip must
@@ -1061,7 +1053,7 @@ for (let i = 0; i < phases.length; i++) {
       builderRounds: build.rounds || 1,
       commits: build.commits || [],
       concerns: [...(build.concerns || [])],
-      reviewStatus: 'SKIPPED_BY_PROFILE',
+      reviewStatus: 'SKIPPED_QUICK',
       findings: [],
       verifyRuns: [], filesReviewed: [],
       fixApplied: false, unresolved: [], introducedByFix: [],
@@ -1071,7 +1063,7 @@ for (let i = 0; i < phases.length; i++) {
       // reports none, so its entry carries an empty list.
       builderEvidence: build.verify_evidence || [],
     })
-    log(`Phase ${label}: per-phase review skipped by profile${profileName ? ` (${profileName})` : ''}.`)
+    log(`Phase ${label}: per-phase review skipped by --quick.`)
     continue
   }
 
@@ -1249,7 +1241,7 @@ const depthBlock = verifyDepth === 'criteria-only'
 
 ## Verification depth: criteria-only
 
-This run's profile${profileName ? ` (${profileName})` : ''} narrows Stage 2: skip test-framework discovery (2a), the discretionary risk-category adversarial tests, and the anti-pattern scan (2c). Stage 1 (every acceptance criterion, real commands) and Stage 3 (VERIFY.md + verdict) run in full, and the verdict rules are unchanged. The trial merge with main and the repo checklist from .planning/verify-checklist.md still run at this depth; only the generic checklist items are skipped. EXCEPTION: any findings under 'Unresolved Review Findings' above remain mandatory Stage 2b targets at this depth — narrowing never waives them. Record the narrowing in VERIFY.md's Stage 2 section per your instructions.`
+This is a --quick run, which narrows Stage 2: skip test-framework discovery (2a), the discretionary risk-category adversarial tests, and the anti-pattern scan (2c). Stage 1 (every acceptance criterion, real commands) and Stage 3 (VERIFY.md + verdict) run in full, and the verdict rules are unchanged. The trial merge with main and the repo checklist from .planning/verify-checklist.md still run at this depth; only the generic checklist items are skipped. EXCEPTION: any findings under 'Unresolved Review Findings' above remain mandatory Stage 2b targets at this depth — narrowing never waives them. Record the narrowing in VERIFY.md's Stage 2 section per your instructions.`
   : ''
 
 // The verifier sweeps each bug for its siblings, so one fix task covers the

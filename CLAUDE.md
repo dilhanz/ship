@@ -29,10 +29,10 @@ Helpers in `ship/`:
 | `tick.cjs` | marks one task done in PLAN.md |
 | `review-package.cjs` | writes one review-package file for a phase's diff range |
 | `verify-scratch.cjs` | validates the verifier's scratch record |
-| `resolve-profile.cjs` | resolves a feature's profile to knob values |
 | `find-features.cjs` | resolves feature slugs across every git worktree and the archive |
 | `finish-record.cjs` | /ship:finish's stamps and the archive + ledger move |
 | `auto-run.cjs` | owns a /ship:go run record (`AUTO.json`) and the fix-round rule |
+| `record.cjs` | applies a go workflow result to the feature record (`reconcile`) and writes the headless `OUTCOME.json` (`outcome`) |
 
 ## Flow
 
@@ -62,7 +62,8 @@ Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-v
 - **One fix-round rule.** `auto-run.cjs verdict` decides every fix round, interactive and headless: budget, a pending fix task, a shrinking failing set.
 - **One execution path.** Plan review, build and verify run only inside the workflows. Without the Workflow tool `/ship:go` stops; there is no manual fallback.
 - **Independent review.** Plans and phase diffs are reviewed by a fresh-context agent that did not write them. Reviewers are read-only on source; their one permitted write is a scratch record under `.planning/features/{name}/.review-scratch/`.
-- **Honest verdict.** Any open bug at medium or above fails a verify. The go workflow downgrades a PASS or INCONCLUSIVE that still carries one, a failed checklist row, or a failed trial merge. A reproduced low is recorded and left open.
+- **Honest verdict.** Any open bug at medium or above fails a verify. The go workflow downgrades a PASS or INCONCLUSIVE that still carries one, a failed checklist row, or a failed trial merge.
+- **Record writes are code.** After a workflow, `record.cjs reconcile` writes the phase marks, REVIEW.md, the status and a downgrade's fix phase, and `record.cjs outcome` writes `OUTCOME.json`. The go skill reports from the helper's summary and makes none of those writes by hand. A reproduced low is recorded and left open.
 - **Only `APPROVED` advances a plan.** The plan gets one independent review, at most one revision in the main session, and one re-review. Every other outcome leaves the feature at `planned`.
 - **CONTEXT.md is the user's.** Nothing edits its requirements on a reviewer's say-so.
 - **Nothing is pushed without the user's own invocation.** Only `--pr`, typed by the user on `/ship:go` or `/ship:finish` (or `/ship:auto`, its alias), pushes. It pushes only on PASS or INCONCLUSIVE, never on the base branch, never merges, never force-pushes, never opens a draft, and is refused under `--headless`. A file on disk (such as `AUTO.json`) never authorizes a push.
@@ -89,6 +90,8 @@ Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-v
 **Install:** `claude plugin install ship`, or `/plugin marketplace add dilhanz/ship`.
 
 ### Testing
+
+Tests execute code: a helper's function or CLI, a hook, or the workflow script through the harness. Do not add a test that asserts on the wording of a skill, an agent, a doc or a script's source; the only file-reading checks are structural (frontmatter, no `$<digit>`, version agreement, CI workflow parity, the `SAFE_TOKEN` copy).
 
 Run the suite as `node --test "tests/*.test.js"` (the exact CI string). Traps on the dev machine (macOS, zsh, Node 25), each of which fakes a failure:
 
