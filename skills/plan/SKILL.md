@@ -24,15 +24,16 @@ Before exploring, decide whether this is a fresh plan or a **replan**. Replan mo
 
 1. `.planning/features/{name}/PLAN.md` exists, **and**
 2. it contains a `## Plan Review` section, **and**
-3. that section's latest verdict is not approved — the last `### Outcome — {status}` heading is `STUCK`, `UNRESOLVED`, or `BLOCKED` (a `/ship:go` plan-loop outcome).
+3. that section's latest entry is not approved — it ends in a `### Review {n} — NEEDS-REVISION` block (`/ship:go` wrote the findings and invoked this skill to revise), or its last `### Outcome — {status}` heading is `UNRESOLVED` or `BLOCKED` (or `STUCK`, from an older Ship).
 
 Anything else — no PLAN.md, no review section, or a last verdict of `APPROVED` — is a fresh plan: follow the steps below exactly as today.
 
 In replan mode, the open findings are the reason the skill was invoked, and the plan is revised around them rather than rewritten:
 
-- **Required inputs.** The open CRITICAL findings are the required inputs to this run: the CRITICAL findings named by the last `### Round n` subsection and the outcome block's history. Read each one and verify it against the code before acting on it — a finding can be wrong, and a disproved finding is recorded as such, not silently dropped.
+- **Required inputs.** The open CRITICAL findings are the required inputs to this run: the CRITICAL findings listed in the last `### Review {n} — NEEDS-REVISION` block, or, in a plan an older Ship reviewed, named by the last `### Round n` subsection. Read each one and verify it against the code before acting on it — a finding can be wrong, and a disproved finding is recorded as such, not silently dropped.
 - **Surgical edits only.** Keep every task id and **never renumber**. Leave tasks the findings do not name untouched. Revise only what a finding names — files, reference, action, verify, ordering — or add a new task with the next unused id when a finding calls for work no task covers. Exploration is scoped to the findings; do not re-explore the whole surface. Do not rewrite `## Exploration Summary` or `## Decisions` wholesale; append to `## Decisions` when a finding changes one.
-- **Preserve `## Plan Review` entirely** — every prior `### Round n`, `### Critical Issues`, and `### Outcome` block stays as written. Then append a new subsection at the end of the section:
+- **Never edit CONTEXT.md.** A finding that is really a requirements gap is the user's to settle, not yours: `/ship:go` section 2a says how it is asked.
+- **Preserve `## Plan Review` entirely** — every prior `### Review n`, `### Round n` and `### Outcome` block stays as written. Then append a new subsection at the end of the section:
 
   ```markdown
   ### Round {n} — /ship:plan
@@ -45,7 +46,7 @@ In replan mode, the open findings are the reason the skill was invoked, and the 
      disproved: {evidence from the code}
   ```
 
-  `{n}` is one greater than the highest existing `### Round` number in the section (treat an absent number as 0), so the record never collides with a round the loop or a replanner wrote. Every finding received gets exactly one `revised:` or `disproved:` line.
+  `{n}` is one greater than the highest existing `### Round` number in the section (treat an absent number as 0), so the record never collides with an earlier round. Every finding received gets exactly one `revised:` or `disproved:` line.
 
 Step 7 and the display below carry the replan-mode branches; Step 8 is unchanged.
 

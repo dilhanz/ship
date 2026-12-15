@@ -9,8 +9,8 @@ The history behind each rule lives in `CHANGELOG.md` and git, not here.
 ```
 skills/*/SKILL.md       7 skills, one per command
 skills/start/references/brainstorm.md   the brainstorm, run inline by /ship:start and /ship:go
-agents/*.md             5 agents: plan-reviewer, replanner, builder, reviewer, verifier
-ship/workflows/         go.workflow.js (build → review → verify), plan.workflow.js (plan revision loop)
+agents/*.md             4 agents: plan-reviewer, builder, reviewer, verifier
+ship/workflows/         go.workflow.js (build → review → verify)
 ship/*.cjs              helpers, each a module and a CLI (see below)
 ship/docs/              headless.md (contract for /ship:go --headless), verify-checklist.md
 ship/templates/         VERIFY.md template, read by the verifier at runtime
@@ -63,11 +63,11 @@ Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-v
 - **One execution path.** Plan review, build and verify run only inside the workflows. Without the Workflow tool `/ship:go` stops; there is no manual fallback.
 - **Independent review.** Plans and phase diffs are reviewed by a fresh-context agent that did not write them. Reviewers are read-only on source; their one permitted write is a scratch record under `.planning/features/{name}/.review-scratch/`.
 - **Honest verdict.** Any open bug at medium or above fails a verify. The go workflow downgrades a PASS or INCONCLUSIVE that still carries one, a failed checklist row, or a failed trial merge. A reproduced low is recorded and left open.
-- **Only `APPROVED` advances a plan.** Every other plan-loop status leaves the feature at `planned`.
+- **Only `APPROVED` advances a plan.** The plan gets one independent review, at most one revision in the main session, and one re-review. Every other outcome leaves the feature at `planned`.
 - **CONTEXT.md is the user's.** Nothing edits its requirements on a reviewer's say-so.
 - **Nothing is pushed without the user's own invocation.** Only `--pr`, typed by the user on `/ship:go` or `/ship:finish` (or `/ship:auto`, its alias), pushes. It pushes only on PASS or INCONCLUSIVE, never on the base branch, never merges, never force-pushes, never opens a draft, and is refused under `--headless`. A file on disk (such as `AUTO.json`) never authorizes a push.
-- **Identifiers are plain tokens.** Slugs, phase ids, task ids and commit ids reach shell command lines inside agent prompts. `SAFE_TOKEN` in `ship/plan-parse.cjs` is the one rule; both workflow scripts carry an inline copy because they cannot `require()` anything, and `tests/identifier-hygiene.test.js` keeps the copies in step.
-- **Structured output is the final action.** Every agent the workflows call must be told that calling `StructuredOutput` is its last act, on the normal path and on every salvage path. Otherwise the harness throws `subagent completed without calling StructuredOutput`.
+- **Identifiers are plain tokens.** Slugs, phase ids, task ids and commit ids reach shell command lines inside agent prompts. `SAFE_TOKEN` in `ship/plan-parse.cjs` is the one rule; the go workflow script carries an inline copy because it cannot `require()` anything, and `tests/identifier-hygiene.test.js` keeps the copy in step.
+- **Structured output is the final action.** Every agent the workflow calls must be told that calling `StructuredOutput` is its last act, on the normal path and on every salvage path. Otherwise the harness throws `subagent completed without calling StructuredOutput`.
 - **Helpers degrade, never die.** A helper the go skill reads through a pipe exits 0 with valid JSON and a `warning`; it never calls `process.exit()`.
 - **The ledger belongs to the user.** It lives at the main worktree root. Only `/ship:ledger`, `/ship:start` (and `/ship:go` through start's section) and `/ship:finish` write it.
 - **The headless contract is an API.** `ship/docs/headless.md` defines `OUTCOME.json` and the outcome vocabulary that external callers rely on. Change it deliberately.
@@ -83,7 +83,7 @@ Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-v
 
 **Agents** are invoked by skills and workflows, never directly by users. Frontmatter: `name`, `description`, `tools`, `model`, `maxTurns`, `memory`, `skills`.
 
-**Workflow scripts** run in the Workflow engine and cannot `require()`. Tests execute them through `tests/helpers/go-harness.js`.
+**The workflow script** runs in the Workflow engine and cannot `require()`. Tests execute it through `tests/helpers/go-harness.js`.
 
 **Install:** `claude plugin install ship`, or `/plugin marketplace add dilhanz/ship`.
 

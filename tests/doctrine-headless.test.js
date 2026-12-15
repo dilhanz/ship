@@ -66,14 +66,6 @@ describe('headless doctrine — contract doc exists and is referenced', () => {
  * against the skill is what would re-introduce the duplication.
  */
 describe('headless doctrine — QUESTIONS.md park path', () => {
-  it('go writes QUESTIONS.md on headless NEEDS_INPUT and defers the format to the doc', () => {
-    const go = readSrc('skills/go/SKILL.md');
-    assert.ok(go.includes('QUESTIONS.md'), 'the park path must write QUESTIONS.md');
-    assert.ok(go.includes('roundOffset'), 'go computes roundOffset, so it must name it');
-    assert.ok(/format specified in \*\*`ship\/docs\/headless\.md` §6\*\*/.test(go),
-      'go must point at the doc section that owns the QUESTIONS.md format');
-  });
-
   it('go states the park behaviour without restating the file format', () => {
     const go = readSrc('skills/go/SKILL.md');
     assert.ok(!go.includes('**Why blocking:**'),
@@ -90,21 +82,6 @@ describe('headless doctrine — QUESTIONS.md park path', () => {
       'the archive name is derived from the recorded roundOffset');
   });
 
-  it('an unanswered file terminates without re-running the loop', () => {
-    assert.ok(/unanswered → terminate as `needs-input`.*?without re-running the loop/
-      .test(readSrc('skills/go/SKILL.md')),
-      'go must carry the branch itself — it decides before invoking the workflow');
-    assert.ok(readSrc('ship/docs/headless.md').includes('awaiting answers'),
-      'the doc pins the detail string the caller reads');
-  });
-
-  it('the interactive AskUserQuestion branch survives, and headless forbids it', () => {
-    const go = readSrc('skills/go/SKILL.md');
-    assert.ok(go.includes('via AskUserQuestion'),
-      'the interactive NEEDS_INPUT branch still asks via AskUserQuestion');
-    assert.ok(go.includes('do NOT call AskUserQuestion'),
-      'the headless NEEDS_INPUT branch must never call AskUserQuestion');
-  });
 });
 
 describe('headless doctrine — OUTCOME.json termination rule', () => {
@@ -229,13 +206,6 @@ describe('headless doctrine — the turn never ends mid-workflow', () => {
     const go = readSrc('skills/go/SKILL.md');
     assert.ok(/2-hour wait ceiling \| `error`/.test(go),
       'the cap maps to `error`; a new outcome word would force a lockstep caller release');
-  });
-
-  it('both Workflow invocation sites point at the wait rule', () => {
-    const go = readSrc('skills/go/SKILL.md');
-    const pointers = go.match(/see \*\*Headless workflow wait\*\* above/g) || [];
-    assert.equal(pointers.length, 2,
-      'section 2a (plan loop) and section 5 (build spine) must each point at the rule');
   });
 
   it('the rule is scoped to --headless so interactive runs still return promptly', () => {

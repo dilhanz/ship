@@ -63,9 +63,9 @@ describe('identifier hygiene — shared validators', () => {
     }
   });
 
-  it('both workflow scripts carry the same pattern as plan-parse.cjs', () => {
+  it('the workflow script carries the same pattern as plan-parse.cjs', () => {
     const literal = `const SAFE_TOKEN = ${SAFE_TOKEN.toString()}`;
-    for (const rel of ['ship/workflows/go.workflow.js', 'ship/workflows/plan.workflow.js']) {
+    for (const rel of ['ship/workflows/go.workflow.js']) {
       assert.ok(read(rel).includes(literal), `${rel} must declare ${literal}`);
     }
   });
@@ -176,15 +176,6 @@ describe('identifier hygiene — go workflow', () => {
 
     const plain = builderPrompt(await runWorkflow(GO, args('C:\\Users\\Some One\\.claude\\plugins\\ship'), drive));
     assert.ok(plain.includes('node "C:\\Users\\Some One\\.claude\\plugins\\ship/ship/task-brief.cjs" f 1'));
-  });
-});
-
-describe('identifier hygiene — plan workflow', () => {
-  it('refuses a hostile feature before any agent runs', async () => {
-    const never = () => { throw new Error('no agent may run'); };
-    for (const bad of ['a;b', '$(id)', '-rf', 'a b', '../x', 5]) {
-      await assert.rejects(runWorkflow('ship/workflows/plan.workflow.js', { feature: bad }, never), /args\.feature .* is not a plain token/, String(bad));
-    }
   });
 });
 

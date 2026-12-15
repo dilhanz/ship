@@ -6,7 +6,7 @@
 //   1. the task's own `<task …>…</task>` XML, verbatim
 //   2. CONTEXT.md's "## Decisions" and "## Scope" section bodies, verbatim,
 //      with PLAN.md's own "## Decisions" between them under "### Plan
-//      decisions" when the plan has any — the planner and the replanner
+//      decisions" when the plan has any — the planner
 //      record theirs there, and a decision the builder never sees binds nobody
 //   3. the tasks it depends on — status, commit, files, and `git show --stat`
 //   4. the repo verify checklist's bullets and Build: line

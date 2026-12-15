@@ -52,12 +52,11 @@ describe('v4 — removed pieces', () => {
 // ---------------------------------------------------------------------------
 
 describe('v4 — agent roster', () => {
-  it('exactly the 5 expected agents exist', () => {
+  it('exactly the 4 expected agents exist', () => {
     const agents = fs.readdirSync(path.join(repoRoot, 'agents')).filter((f) => f.endsWith('.md')).sort();
     assert.deepEqual(agents, [
       'ship-builder.md',
       'ship-plan-reviewer.md',
-      'ship-replanner.md',
       'ship-reviewer.md',
       'ship-verifier.md',
     ]);

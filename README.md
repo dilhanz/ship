@@ -21,7 +21,7 @@ Zero dependencies, no build step.
 ## Quick start
 
 ```
-/ship:go "your idea"        Brainstorm, then plan → review loop → build → verify
+/ship:go "your idea"        Brainstorm, then plan → plan review → build → verify
 /ship:go "your idea" --pr   The same, then push and open the pull request
 /ship:finish                PR, merge, or keep — then archive
 ```
@@ -47,20 +47,20 @@ It starts from any of three places:
 Then it runs what remains:
 
 1. **Plan** — explores the codebase and writes PLAN.md: concrete tasks with exact files, runnable verify commands, and the contracts pinned (schemas, endpoints, error behavior).
-2. **Plan review loop** — an independent reviewer checks every claim in the plan against the real code. Critical findings trigger a replan, then a re-review — up to 5 rounds. Only an approved plan proceeds to build.
+2. **Plan review** — an independent reviewer checks every claim in the plan against the real code. Critical findings get one revision and one re-review; a plan still not approved comes back to you. Only an approved plan proceeds to build.
 3. **Build** — a builder agent implements each phase: one atomic commit per task, verify command green before every commit. After each phase, a read-only reviewer re-runs the phase's verify commands and reviews the diff; critical findings get one fix round.
 4. **Verify** — a verifier checks every acceptance criterion against running code, writes and runs adversarial tests against the actual diff, and records everything in VERIFY.md. PASS means proven, not plausible.
 5. **Fix rounds** — on a verify FAIL, fix tasks are written back into the plan, built and verified again: 2 rounds by default (`--fix-rounds 0`–`3`), each one after the first only while the failing set shrinks.
 
-The heavy lifting runs in background workflows, so agent output never floods your conversation. `/ship:go` interrupts you only for a question the plan loop or a builder genuinely can't settle itself. Pass `--confirm` to add a "Ready to build?" gate before the build. If a builder runs out of turns mid-phase, a fresh one resumes from the first pending task, and a run survives a context compaction — progress is never lost.
+The heavy lifting runs in background workflows, so agent output never floods your conversation. `/ship:go` interrupts you only for a question the plan review or a builder genuinely can't settle itself. Pass `--confirm` to add a "Ready to build?" gate before the build. If a builder runs out of turns mid-phase, a fresh one resumes from the first pending task, and a run survives a context compaction — progress is never lost.
 
 ### --pr
 
-Nothing is pushed without `--pr`. With it, a new feature always gets its own `feature/{slug}` worktree, and after the brainstorm is confirmed the only question that can still fire is one the plan loop cannot settle itself. How a `--pr` run ends:
+Nothing is pushed without `--pr`. With it, a new feature always gets its own `feature/{slug}` worktree, and after the brainstorm is confirmed the only question that can still fire is one the plan review cannot settle itself. How a `--pr` run ends:
 
 - **PASS** — the test suite runs, the branch is pushed, a ready-for-review PR is opened against the base branch, the feature is archived and its ledger row moves to `## Shipped`. The PR URL is in the final report. The PR is the human review gate.
 - **INCONCLUSIVE** — the same, and the PR body lists the inconclusive criteria; VERIFY.md records the automatic override.
-- **Anything else** — fix rounds spent or not converging, a plan loop that cannot converge, a builder stop, a failing test suite at finish, `gh` unavailable, a feature sitting on the base branch: nothing is pushed, no PR is opened, and the report names the reason and the status left behind.
+- **Anything else** — fix rounds spent or not converging, a plan that is not approved after its one revision, a builder stop, a failing test suite at finish, `gh` unavailable, a feature sitting on the base branch: nothing is pushed, no PR is opened, and the report names the reason and the status left behind.
 
 To resume a stopped run, re-run `/ship:go {slug} --pr`.
 
@@ -132,6 +132,6 @@ Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-v
 
 ## Under the hood
 
-**Five specialized agents**, each with a single job: `ship-plan-reviewer` (read-only plan review), `ship-replanner` (plan revision against critical findings), `ship-builder` (task execution with atomic commits), `ship-reviewer` (per-phase diff review), and `ship-verifier` (acceptance criteria + bug hunt, plus a repo verify checklist and a trial merge of main).
+**Four specialized agents**, each with a single job: `ship-plan-reviewer` (read-only plan review), `ship-builder` (task execution with atomic commits), `ship-reviewer` (per-phase diff review), and `ship-verifier` (acceptance criteria + bug hunt, plus a repo verify checklist and a trial merge of main).
 
 **Hooks** keep sessions honest: Ship awareness is injected at session start and after context compaction, and `git add .` is blocked to enforce atomic commits.

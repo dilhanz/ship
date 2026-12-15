@@ -25,7 +25,6 @@ const helperPath = path.join(repoRoot, 'ship', 'resolve-profile.cjs');
 const { PROFILES, resolveProfile, readProfileField } = require(helperPath);
 
 const goSrc = fs.readFileSync(path.join(repoRoot, 'ship', 'workflows', 'go.workflow.js'), 'utf8');
-const planSrc = fs.readFileSync(path.join(repoRoot, 'ship', 'workflows', 'plan.workflow.js'), 'utf8');
 
 const STANDARD = { reviewGate: true, verifyDepth: 'full', maxBuildRounds: 5, maxPlanRounds: 5 };
 
@@ -250,7 +249,6 @@ const evalConst = (src, name, decl) => {
 
 describe('workflow knob coercion — defaults to today, never below', () => {
   const buildRounds = evalConst(goSrc, 'MAX_BUILD_ROUNDS', 'const MAX_BUILD_ROUNDS');
-  const planRounds = evalConst(planSrc, 'MAX_PLAN_ROUNDS', 'const MAX_PLAN_ROUNDS');
   const reviewGate = evalConst(goSrc, 'reviewGate', 'const reviewGate');
   const verifyDepth = evalConst(goSrc, 'verifyDepth', 'const verifyDepth');
 
@@ -265,17 +263,6 @@ describe('workflow knob coercion — defaults to today, never below', () => {
     assert.equal(buildRounds({ maxBuildRounds: 8 }), 8);
     assert.equal(buildRounds({ maxBuildRounds: '8' }), 8);
     assert.equal(buildRounds({ maxBuildRounds: '2' }), 2);
-  });
-
-  for (const absent of [undefined, null, {}, { feature: 'x' }, { maxPlanRounds: 0 }, { maxPlanRounds: 'x' }]) {
-    it(`plan rounds default to 5 for args ${JSON.stringify(absent)}`, () => {
-      assert.equal(planRounds(absent), 5);
-    });
-  }
-
-  it('plan rounds honour quick cap 2 in both number and string form', () => {
-    assert.equal(planRounds({ maxPlanRounds: 2 }), 2);
-    assert.equal(planRounds({ maxPlanRounds: '2' }), 2);
   });
 
   it('the review gate is on unless explicitly false', () => {
