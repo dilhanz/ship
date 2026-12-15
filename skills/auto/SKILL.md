@@ -108,7 +108,7 @@ From here to the PR, the only question that may be asked is a plan-loop `NEEDS_I
 
 - `/ship:plan` clarifying or open questions → decide, and record the decision in PLAN.md `## Decisions`, marked as decided by `/ship:auto`.
 - "Ready to build?" → skipped (go runs with `--auto`).
-- A manual-mode builder `NEEDS_CONTEXT` → not asked; a stop.
+- A builder `NEEDS_CONTEXT` → not asked; a stop.
 - Finish's PR / merge / keep choice and its archive-outcome question → Option 1 and `shipped`.
 - A test command that cannot be detected → a stop.
 

@@ -970,7 +970,7 @@ const buildPhase = async (ph, label, task = null) => {
       : `builders stopped making progress after ${MAX_BUILD_ROUNDS} round(s) — turn budget exhausted with tasks still pending`,
     recommendation: endedOnTransport
       ? infraRecommendation
-      : `Run /ship:build ${feature} to continue this phase interactively, or split its remaining tasks into smaller ones with /ship:plan ${feature}.`,
+      : `Re-run /ship:go ${feature} to continue this phase, or split its remaining tasks into smaller ones with /ship:plan ${feature}.`,
     concerns: [...phaseConcerns],
     rounds: MAX_BUILD_ROUNDS,
   }
