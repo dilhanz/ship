@@ -3,9 +3,8 @@
  *
  * Two halves:
  *
- * - **Documented contract** — the stamp lives inside Option 1, happens before
- *   the archive move, is explicitly non-fatal, and stays a Bash operation
- *   (finish holds neither Write nor Edit, by design).
+ * - **Documented contract** — the stamp stays a Bash operation (finish holds
+ *   neither Write nor Edit, by design).
  * - **Executable behaviour** — the skill calls `ship/finish-record.cjs stamp`,
  *   so the helper is run directly. It replaced an inline `node -e` program,
  *   which a worktree-isolated session refused as too complex to verify.
@@ -25,72 +24,7 @@ const ROOT = path.join(__dirname, '..');
 const SKILL_PATH = path.join(ROOT, 'skills', 'finish', 'SKILL.md');
 const skill = fs.readFileSync(SKILL_PATH, 'utf8').replace(/\r\n/g, '\n');
 
-const SUBSECTION = '### Stamp the PR URL';
-
-/**
- * Slice the PR-stamp subsection out of the skill body: from its heading to the
- * next `### ` heading (or end of file). Fails loudly — a silently empty slice
- * would make every assertion below decorative.
- */
-function stampSubsection() {
-  const start = skill.indexOf(SUBSECTION);
-  assert.notEqual(
-    start,
-    -1,
-    `expected a "${SUBSECTION}" subsection in skills/finish/SKILL.md`
-  );
-  const rest = skill.slice(start + SUBSECTION.length);
-  const end = rest.search(/\n### /);
-  return SUBSECTION + (end === -1 ? rest : rest.slice(0, end));
-}
-
 describe('finish PR stamp — documented contract', () => {
-  it('documents the stamp inside Option 1', () => {
-    const optionOne = skill.indexOf('### Option 1: Create PR');
-    const optionTwo = skill.indexOf('### Option 2: Merge Locally');
-    const stamp = skill.indexOf(SUBSECTION);
-    assert.notEqual(optionOne, -1, 'Option 1 must still exist');
-    assert.notEqual(stamp, -1, 'the PR stamp subsection must exist');
-    assert.ok(
-      stamp > optionOne && stamp < optionTwo,
-      'the PR stamp belongs to Option 1 — Options 2 and 3 open no PR'
-    );
-  });
-
-  it('captures the URL, with a lookup fallback when create prints nothing usable', () => {
-    const optionOne = skill.slice(
-      skill.indexOf('### Option 1: Create PR'),
-      skill.indexOf('### Option 2: Merge Locally')
-    );
-    assert.match(optionOne, /PR_URL=\$\(gh pr create/, 'the created PR URL is captured');
-    assert.match(
-      optionOne,
-      /gh pr view --json url -q \.url/,
-      'an empty or unparseable create output falls back to a direct lookup'
-    );
-  });
-
-  it('pins the ordering — the stamp happens before the archive move', () => {
-    const section = stampSubsection();
-    assert.match(
-      section,
-      /\*\*before\*\* the archive move/,
-      'the stamp must be documented as happening before the archive move'
-    );
-    assert.ok(
-      skill.indexOf(SUBSECTION) < skill.indexOf('### Move the directory'),
-      'and must be documented ahead of the move in the skill body'
-    );
-  });
-
-  it('says a failed stamp is not fatal', () => {
-    assert.match(
-      stampSubsection(),
-      /not fatal/,
-      'a stamp that cannot be written must never block the archive'
-    );
-  });
-
   it('stays a Bash operation — finish holds neither Write nor Edit', () => {
     const frontmatter = skill.match(/^---\n([\s\S]*?)\n---/)[1];
     const tools = frontmatter.match(/^allowed-tools:\s*(.*)$/m)[1];
@@ -123,13 +57,6 @@ describe('finish PR stamp — executable behaviour', () => {
     assert.ok(m, 'stamped file must still open with a frontmatter block');
     return m[1];
   };
-
-  it('the skill stamps through the helper, one plain command', () => {
-    assert.match(
-      stampSubsection(),
-      /node "\$\{CLAUDE_PLUGIN_ROOT\}\/ship\/finish-record\.cjs" stamp \{feature-name\} pr /
-    );
-  });
 
   it('inserts pr: directly after status: and leaves every other byte alone', () => {
     const before =

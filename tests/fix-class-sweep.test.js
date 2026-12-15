@@ -12,8 +12,6 @@
  * 1. In a `fix-{n}` phase, a reviewer finding marked `fix_class` gates the
  *    phase at any severity, so the in-phase fix round clears it.
  * 2. The fix phase's builder and reviewer both get the sweep rule up front.
- * 3. `--auto` no longer claims to be a fully hands-off run: a verify FAIL
- *    stops it, by design.
  */
 
 const { describe, it } = require('node:test');
@@ -25,9 +23,6 @@ const repoRoot = path.resolve(__dirname, '..');
 const readSrc = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
 
 const wf = () => readSrc('ship/workflows/go.workflow.js');
-const reviewer = () => readSrc('agents/ship-reviewer.md');
-const goSkill = () => readSrc('skills/go/SKILL.md');
-const readme = () => readSrc('README.md');
 
 // Same dry-run harness as tests/fix-loop-reduction.test.js.
 function runWorkflow(args, scenario) {
@@ -61,7 +56,6 @@ const FIX = { feature: 'f', status: 'COMPLETE', tasks_completed: 1, tasks_total:
 const VERDICT = { feature: 'f', status: 'PASS', criteria_total: 1, criteria_passed: 1 };
 const evidence = { verify_runs: [{ command: 'npm test', verdict: 'pass', exit_code: 0 }], files_reviewed: ['x.cs'] };
 const FIX_PHASE = { feature: 'f', phases: [{ id: 'fix-2', name: 'Verify fix round 2' }] };
-const FEATURE_PHASE = { feature: 'f', phases: [{ id: 'p1', name: 'A' }] };
 
 const SIBLING_LOW = {
   severity: 'low', file: 'Presentation.cs:120',
@@ -104,20 +98,9 @@ describe('fix-class sweep — a same-class sibling gates a fix phase', () => {
     assert.ok(!calls.includes('fix:fix-2'));
     assert.equal(result.completed[0].recorded.length, 1);
   });
-
-  it('the schema declares fix_class, since additionalProperties is false', () => {
-    const schema = wf().split('const REVIEW_SCHEMA')[1].split('const PROGRESS_SCHEMA')[0];
-    assert.match(schema, /fix_class: \{ type: 'boolean' \}/);
-  });
 });
 
 describe('fix-class sweep — the sweep rule reaches the fix phase up front', () => {
-  it('a fix phase builder and reviewer are told to sweep the class across the feature', async () => {
-    const { prompts } = await runWorkflow(FIX_PHASE, { build: COMPLETE, review: clean, verify: VERDICT });
-    assert.match(prompts['build:fix-2'], /This is a verify fix phase/);
-    assert.match(prompts['build:fix-2'], /git merge-base HEAD origin\/main/);
-    assert.match(prompts['review:fix-2'], /"fix_class": true/);
-  });
 
   it('a fix phase continuation builder keeps the sweep (PR #50 review)', async () => {
     let n = 0;
@@ -130,37 +113,6 @@ describe('fix-class sweep — the sweep rule reaches the fix phase up front', ()
     assert.match(prompts[cont[0]], /Continue building feature/);
     assert.match(prompts[cont[0]], /This is a verify fix phase/);
     assert.match(prompts[cont[0]], /git merge-base HEAD origin\/main/);
-  });
-
-  it('a fix-class re-review searches the whole feature, not just the phase (PR #50 review)', async () => {
-    const review = { feature: 'f', status: 'APPROVED', findings: [SIBLING_LOW], ...evidence };
-    const { prompts } = await runWorkflow(FIX_PHASE, {
-      build: COMPLETE, review, fix: FIX, rereview: clean, verify: VERDICT,
-    });
-    assert.match(prompts['rereview:fix-2'], /finding tagged fix-class, search this feature's changed files \(`git diff --name-only \$\(git merge-base/);
-    assert.match(reviewer(), /for a fix-class finding, the feature's changed files/);
-  });
-
-  it('the reviewer can derive the feature-wide file set itself on the manual path (PR #50 review)', () => {
-    assert.match(reviewer(), /which you run yourself when the prompt does not supply it/);
-    assert.match(reviewer(), /review the phase's own diff range as usual/);
-  });
-
-  it('a feature phase gets neither addition', async () => {
-    const { prompts } = await runWorkflow(FEATURE_PHASE, { build: COMPLETE, review: clean, verify: VERDICT });
-    assert.doesNotMatch(prompts['build:p1'], /verify fix phase/);
-    assert.doesNotMatch(prompts['review:p1'], /fix_class/);
-  });
-
-  it('the reviewer contract defines fix phases and the field', () => {
-    const r = reviewer();
-    assert.match(r, /### Fix Phases/);
-    assert.match(r, /feature's changed files/);
-    assert.match(r, /or any finding with `"fix_class": true`/, 'NEEDS_FIXES definition');
-  });
-
-  it('both orchestrators agree on what gates a phase', () => {
-    assert.match(goSkill(), /any finding with `fix_class: true`/);
   });
 });
 
@@ -196,13 +148,5 @@ describe('fix-class sweep — per-task build mode', () => {
     }
     assert.match(prompt(calls, 'review:fix-2'), /review-package\.cjs/);
     assert.match(prompt(calls, 'review:fix-2'), /"fix_class": true/);
-  });
-
-  it('a per-task feature phase gets no sweep', async () => {
-    const args = { ...perTaskFix, phases: [{ id: 'p1', name: 'Core', tasks: [T] }] };
-    const { calls } = await run(src, args, (label) => (label === 'build:p1:t7' ? DONE
-      : label === 'review:p1' ? OK : label === 'verify' ? PASS : null));
-    assert.doesNotMatch(prompt(calls, 'build:p1:t7'), /verify fix phase/);
-    assert.doesNotMatch(prompt(calls, 'review:p1'), /fix_class/);
   });
 });

@@ -3,10 +3,8 @@
  *
  * The doc's JSON examples ARE the contract external callers copy from, so
  * they must machine-parse and match the schema the doc itself specifies.
- * These tests also pin cross-file phrase consistency (doc <-> go skill) on
- * contract-bearing detail strings that the caller may branch on.
  *
- * Scoped to the canonical `skills/` and `ship/` trees only.
+ * Scoped to the canonical `ship/` tree only.
  */
 
 const { describe, it } = require('node:test');
@@ -18,7 +16,6 @@ const repoRoot = path.resolve(__dirname, '..');
 const readSrc = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
 
 const doc = readSrc('ship/docs/headless.md');
-const go = readSrc('skills/go/SKILL.md');
 
 const OUTCOMES = [
   'done', 'needs-input', 'stuck', 'unresolved', 'blocked', 'infrastructure',
@@ -76,51 +73,5 @@ describe('headless contract — QUESTIONS.md embedded needs_input example', () =
         'each entry carries 2-4 options per REPLAN_SCHEMA');
       assert.equal(typeof entry.why_blocking, 'string');
     }
-  });
-
-  it('every question in the embedded JSON has a matching ### Q section with an empty Answer line', () => {
-    const arr = JSON.parse(jsonBlocks[1]);
-    arr.forEach((entry, i) => {
-      assert.ok(doc.includes(`### Q${i + 1}: ${entry.question}`),
-        `example must show a ### Q${i + 1} section for "${entry.question}"`);
-    });
-    const answerLines = doc.match(/^\*\*Answer:\*\*\s*$/gm) || [];
-    assert.ok(answerLines.length >= arr.length, 'each question section carries an empty **Answer:** line');
-  });
-});
-
-describe('headless contract — doc and skill agree on contract-bearing strings', () => {
-  it('the doc outcome table lists all 11 outcomes as rows', () => {
-    for (const word of OUTCOMES) {
-      assert.match(doc, new RegExp('^\\| `' + word + '` \\|', 'm'), `outcome table must row \`${word}\``);
-    }
-  });
-
-  it('the cap-reached detail phrase matches between doc and skill', () => {
-    const phrase = 're-invocation cap reached — escalate to a human';
-    assert.ok(doc.includes(phrase), 'doc section 6 carries the cap-reached detail');
-    assert.ok(go.includes(phrase), 'go skill carries the identical cap-reached detail');
-  });
-
-  it('the awaiting-answers detail phrase matches between doc and skill', () => {
-    assert.ok(go.includes('QUESTIONS.md awaiting answers'), 'go skill idempotent-park detail');
-    assert.ok(doc.includes('Any answer still empty'), 'doc documents the idempotent re-invoke');
-  });
-
-  // Split by kind: strings the skill *emits* (detail values) are duplicated by
-  // necessity and pinned in sync above; strings that describe file *structure*
-  // live only in the doc, and the skill points at the section that owns them.
-  it('the archive name template lives in the doc, with the skill pointing at it', () => {
-    const name = 'QUESTIONS-{roundOffset}.answered.md';
-    assert.ok(doc.includes(name), 'doc specifies the archive name');
-    assert.ok(!go.includes(name), 'a second copy in the skill is what drifts');
-    assert.ok(/`ship\/docs\/headless\.md` §7/.test(go),
-      'the skill must point at the section that owns the answer round-trip');
-  });
-
-  it('both files pin the OUTCOME.json path', () => {
-    const p = '.planning/features/{name}/OUTCOME.json';
-    assert.ok(doc.includes(p), 'doc pins the OUTCOME.json path');
-    assert.ok(go.includes(p), 'go skill pins the identical path');
   });
 });

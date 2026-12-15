@@ -1,34 +1,18 @@
 /**
- * Slug input hygiene — the two bugs left open by the worktree-aware-lookup
- * verification, both on the path a slug argument takes into the shared lookup.
+ * Slug input hygiene — the path-escape guard on the slug argument of the
+ * shared lookup.
  *
- * 1. Path escape. `ship/find-features.cjs` `listSlugs()` joins the slug under
- *    `{root}/.planning/{section}/` with no validation, so before 5.22.2 a
- *    relative slug walked out of the tree: from a scratch repo,
- *    `node ship/find-features.cjs '../../../outside'` returned an entry whose
- *    `status` was read from a CONTEXT.md that is not under `.planning/` at
- *    all. The fixture here reproduces that layout — a sibling `outside/`
- *    directory beside `repo/` carrying `status: leaked-status` — and asserts
- *    that string never reaches the result. The guard rejects a slug that is
- *    empty, whitespace-only, or contains `/`, `\`, or `..`: `features` is `{}`
- *    and `warning` names the slug, the process still exits 0 with one JSON
- *    line, and nothing throws. Rejected rather than `path.basename()`-ed,
- *    because coercion could resolve a different, real feature with no signal.
+ * `ship/find-features.cjs` joins the slug under `{root}/.planning/{section}/`,
+ * so an unvalidated relative slug walks out of the tree. The fixture here
+ * reproduces that layout — a sibling `outside/` directory beside `repo/`
+ * carrying `status: leaked-status` — and asserts that string never reaches the
+ * result. The guard rejects a slug that is empty, whitespace-only, or contains
+ * `/`, `\`, or `..`: `features` is `{}` and `warning` names the slug, the
+ * process still exits 0 with one JSON line, and nothing throws. Rejected
+ * rather than `path.basename()`-ed, because coercion could resolve a
+ * different, real feature with no signal.
  *
- * 2. Misleading empty map. `/ship:resume` called the helper *filtered* by the
- *    name in `$ARGUMENTS`, then read an empty `features` as "no features
- *    exist" and suggested `/ship:start` — which, for a typo'd name, creates a
- *    second directory for work already in flight. Resume now makes one
- *    unfiltered call and picks `features[name]` itself, so a miss can be
- *    reported honestly with a listing of what does exist. The doctrine block
- *    (added with the resume rewiring) pins that prose.
- *
- * Note what the guard tests prove and the doctrine tests do not: block 1 runs
- * the helper against a real git repository on disk, so a regression in the
- * guard fails here regardless of how the skill prose reads. Skills are prose
- * executed by a model, so the doctrine block can only keep the prose from
- * drifting back to the shape that produced the bug — it cannot prove the
- * model follows it.
+ * The tests run the helper against a real git repository on disk.
  */
 
 const { describe, it } = require('node:test');
@@ -173,7 +157,3 @@ describe('guard — CLI', { skip: gitAvailable ? false : 'git is not on PATH' },
     });
   });
 });
-
-// ---------------------------------------------------------------------------
-// The resume doctrine — prose pins; see the header for what they can prove.
-// ---------------------------------------------------------------------------

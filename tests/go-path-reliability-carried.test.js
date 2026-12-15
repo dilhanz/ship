@@ -5,14 +5,10 @@
  * to clear. Two of them are closable here with a real executed assertion rather
  * than a string match:
  *
- *   1. tests/go-path-reliability.test.js:100-104 asserts the transport cap is
- *      checked before `round -= 1` with
- *      `branch.indexOf(A) < branch.indexOf(B)`. When A is absent `indexOf`
- *      returns -1, which is less than any real index, so the assertion passes
- *      vacuously — mutating the guard to key on the wrong variable leaves the
- *      suite green while a real outage decrements `round` forever. The guard
- *      here is behavioral: the harness bounds the number of builder calls, so a
- *      neutered cap fails as an assertion instead of hanging the runner.
+ *   1. The transport cap must be checked before `round -= 1`, or a real
+ *      outage decrements `round` forever. The guard here is behavioral: the
+ *      harness bounds the number of builder calls, so a neutered cap fails as
+ *      an assertion instead of hanging the runner.
  *
  *   2. agents/ship-verifier.md:102 specifies `tests` as "every test file you
  *      have committed" — first person, current run. A salvaged retry reading

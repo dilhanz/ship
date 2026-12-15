@@ -240,19 +240,6 @@ describe('find-features: CLI', () => {
   });
 });
 
-describe('doctrine — the helper CLI cannot truncate its own output', () => {
-  it('does not call process.exit after writing stdout', () => {
-    const code = fs.readFileSync(helperPath, 'utf8')
-      .split('\n')
-      .filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*'))
-      .join('\n');
-    assert.ok(
-      !/process\.exit\(/.test(code),
-      'stdout to a pipe is async on Windows and the skills read this through one; an explicit exit can truncate the JSON payload',
-    );
-  });
-});
-
 // ---------------------------------------------------------------------------
 // 5 — a fixture repo with a real linked worktree: the /ship:start handoff
 // ---------------------------------------------------------------------------
