@@ -21,11 +21,11 @@ The contract of record for `/ship:go --headless`. The go skill conforms to this 
 
 ## 2. Run completion — the turn never ends mid-workflow
 
-`/ship:go` does its heavy work in two Workflow-engine scripts: the plan loop and the build→verify spine. **The Workflow tool does not return the workflow's result.** It launches the workflow in the background and returns a Task ID immediately; the result arrives later as a completion notification.
+`/ship:go` does its heavy work in one Workflow-engine script, the build→verify spine, which runs once per fix round. (The plan review is a single agent call that returns within the turn.) **The Workflow tool does not return the workflow's result.** It launches the workflow in the background and returns a Task ID immediately; the result arrives later as a completion notification.
 
 Interactively that is correct and stays unchanged — the session outlives the turn, progress is visible in `/workflows`, and the notification lands back in the same session. Headlessly there is no session to come back to: `claude -p` exits when the model's turn ends. A turn that ends while a workflow is in flight kills or orphans it, and the run reports "the workflow is running, I'll report when it completes" as its final message — a clean exit that produced no outcome, left `CONTEXT.md` mid-flight, and can leave agent processes still writing to the worktree after the caller believes the run is over.
 
-**The guarantee.** Under `--headless`, go does not end its turn while a workflow it launched is still running. Every Workflow invocation — the plan loop and the build→verify spine alike — is awaited to a terminal state before go reconciles and reports. What a caller can rely on:
+**The guarantee.** Under `--headless`, go does not end its turn while a workflow it launched is still running. Every Workflow invocation is awaited to a terminal state before go reconciles and reports. What a caller can rely on:
 
 - **A headless run that returns has finished.** Its final message reflects a terminal state, `OUTCOME.json` is on disk, and no agent process is still writing to the worktree.
 - **The ceiling is 2 hours per workflow.** On reaching it, go stops the task *first* and then terminates as `error` with a detail naming the cap. It never abandons a running task — that is precisely what leaves an orphan.
@@ -42,10 +42,10 @@ Every headless run terminates with exactly one of these 11 outcomes. Build-stop 
 | Outcome | Meaning | CONTEXT.md status left behind |
 |---------|---------|-------------------------------|
 | `done` | Verify passed (PASS or INCONCLUSIVE), or the feature was already done at routing. Finish is never attempted headlessly. | `done` |
-| `needs-input` | Plan loop hit NEEDS_INPUT — questions parked in QUESTIONS.md awaiting answers (or the re-invocation cap was reached). | `planned` |
-| `stuck` | Plan loop convergence guard fired — a round's CRITICAL set repeated. | `planned` |
-| `unresolved` | Plan loop exhausted its 5 rounds without approval. | `planned` |
-| `blocked` | Plan loop reviewer returned BLOCKED. | `planned` |
+| `needs-input` | The plan revision met a finding only a human can settle — questions parked in QUESTIONS.md awaiting answers (or the re-invocation cap was reached). | `planned` |
+| `stuck` | No longer emitted. Since 6.0.0 the plan review has no loop, so there is no convergence guard to fire. The word stays in the vocabulary so a caller's classifier remains valid. | `planned` |
+| `unresolved` | The plan still had CRITICAL findings after its one revision and re-review. | `planned` |
+| `blocked` | The plan reviewer returned no result, twice. | `planned` |
 | `verify-fail` | Verifier verdict FAIL after go's own fix rounds (§8) were spent or refused — fix tasks for the last FAIL are already in PLAN.md. | `plan-verified` |
 | `needs-context` | Builder stopped with NEEDS_CONTEXT — a task needs information not in the plan or codebase. | `building` |
 | `exhausted` | Builder rounds exhausted with no forward progress — tasks likely need to be smaller. | `building` |
@@ -82,7 +82,7 @@ Example:
   "status": "planned",
   "timestamp": "2026-08-14T03:12:45Z",
   "head": "8595e71c2f0a4b1d9e3f6a7b8c9d0e1f2a3b4c5d",
-  "detail": "plan loop parked 2 questions for a human",
+  "detail": "plan review parked 2 questions for a human",
   "questions_file": ".planning/features/user-auth/QUESTIONS.md"
 }
 ```
@@ -111,11 +111,11 @@ Example (the run's last output):
 
 **Path:** `.planning/features/{name}/QUESTIONS.md`
 
-Written only when the plan loop returns NEEDS_INPUT under `--headless` (interactive runs never write it). Format:
+Written only when the plan revision meets a finding only a human can settle, under `--headless` (interactive runs ask the question directly and never write the file). Format:
 
-- YAML frontmatter: `feature` (string), `roundOffset` (integer — the workflow's `nextRoundOffset`: the total number of `### Round n` labels consumed across all invocations so far, which includes an apply-answers step; when an older workflow returns no `nextRoundOffset`, the summed `rounds`), `created` (ISO date).
-- One `### Q{n}: {question}` section per `needs_input` entry, each with its `**Why blocking:**` line, an `Options:` bullet list, and an empty `**Answer:**` line.
-- The raw replanner `needs_input` JSON array in a fenced `json` block at the end.
+- YAML frontmatter: `feature` (string), `roundOffset` (integer — the number of `QUESTIONS-*.answered.md` files already archived for the feature when this one is written: `0` for the first park, `1` for the second), `created` (ISO date).
+- One `### Q{n}: {question}` section per question, each with its `**Why blocking:**` line, an `Options:` bullet list, and an empty `**Answer:**` line.
+- The same questions as a JSON array (`question`, `options`, `why_blocking`) in a fenced `json` block at the end.
 
 Full example:
 
@@ -126,7 +126,7 @@ roundOffset: 2
 created: "2026-08-14"
 ---
 
-# Questions — plan loop needs input
+# Questions — plan review needs input
 
 ### Q1: Which session store should tokens use?
 
@@ -167,13 +167,13 @@ Options:
 
 ## 7. Answer round-trip
 
-The caller (or a human) fills each `**Answer:**` line and re-invokes `/ship:go --headless {name}`. Go checks for the file **before** running the plan loop:
+The caller (or a human) fills each `**Answer:**` line and re-invokes `/ship:go --headless {name}`. Go checks for the file **before** reviewing the plan:
 
-- **Every `**Answer:**` line non-empty** → build the Q/A transcript for `args.answers` — one `Q: {question}` / `A: {answer}` pair per question section — pass the frontmatter `roundOffset` to the plan workflow (`findings` are optional on resume — the workflow reads the open findings from the latest `## Plan Review` round in PLAN.md when none are passed, and applies the answers in a `replan:answers` step before its first review), then, once the workflow has been invoked, rename the file to `QUESTIONS-{roundOffset}.answered.md` (the `roundOffset` from its own frontmatter — strictly increasing across re-invocations, so the archive name is collision-free and deterministic), and continue the loop.
-- **Any answer still empty** → terminate immediately as `needs-input` again, with `detail` "QUESTIONS.md awaiting answers" and `questions_file` set, without re-running the loop. Re-invoking with an unanswered file is idempotent.
-- **File absent** → run the loop normally.
+- **Every `**Answer:**` line non-empty** → the answers are settled input: go builds one `Q: {question}` / `A: {answer}` pair per question section, revises the plan with them before any review (they resolve the open findings recorded in PLAN.md's `## Plan Review`), then renames the file to `QUESTIONS-{roundOffset}.answered.md` (the `roundOffset` from its own frontmatter — strictly increasing across parks, so the archive name is collision-free and deterministic) and reviews the revised plan. That review is the run's one re-review: CRITICAL findings left after it terminate as `unresolved`.
+- **Any answer still empty** → terminate immediately as `needs-input` again, with `detail` "QUESTIONS.md awaiting answers" and `questions_file` set, without reviewing again. Re-invoking with an unanswered file is idempotent.
+- **File absent** → review the plan normally.
 
-**Cap:** answered-file resumes count against the existing 2-re-invocation cap. A resume is identifiable from the files alone — one exists iff an archived file's `roundOffset` is greater than 0 — so the rounds-spent count never depends on session memory. A 3rd NEEDS_INPUT terminates as `needs-input` with a cap-reached `detail` ("re-invocation cap reached — escalate to a human"); the new QUESTIONS.md is still written so the questions are not lost. The caller escalates to a human.
+**Cap:** at most 2 answered resumes. The count comes from the files alone (the archived `QUESTIONS-*.answered.md` files), so it never depends on session memory. A 3rd park terminates as `needs-input` with a cap-reached `detail` ("re-invocation cap reached — escalate to a human"); the new QUESTIONS.md is still written so the questions are not lost. The caller escalates to a human.
 
 ## 8. Never-headless actions
 

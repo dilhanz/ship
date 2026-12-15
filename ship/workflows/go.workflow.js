@@ -65,7 +65,6 @@ const MAX_BUILD_ROUNDS = Number(parsedArgs && parsedArgs.maxBuildRounds) || 5
 
 // Explicit false only — anything else keeps the per-phase review gate on. The
 // string form is accepted because the go skill hand-builds args from prose
-// (same reason plan.workflow coerces roundOffset).
 const reviewGate = !(parsedArgs && (parsedArgs.reviewGate === false || parsedArgs.reviewGate === 'false'))
 
 // 'criteria-only' narrows Stage 2 of verification; anything else is full depth.

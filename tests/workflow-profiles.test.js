@@ -173,7 +173,6 @@ describe('resolve-profile CLI', () => {
 
 const readSrc = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
 const goWorkflow = () => readSrc('ship/workflows/go.workflow.js');
-const planWorkflow = () => readSrc('ship/workflows/plan.workflow.js');
 const goSkill = () => readSrc('skills/go/SKILL.md');
 const verifier = () => readSrc('agents/ship-verifier.md');
 const brainstormer = () => readSrc('skills/start/references/brainstorm.md');
@@ -182,11 +181,6 @@ describe('doctrine — workflow scripts read knobs from args and default to toda
   it('go.workflow.js takes the builder-round cap from args, defaulting to 5', () => {
     assert.match(goWorkflow(), /MAX_BUILD_ROUNDS\s*=\s*Number\(parsedArgs && parsedArgs\.maxBuildRounds\)\s*\|\|\s*5/,
       'a missing maxBuildRounds must fall back to today\'s 5, not to 0 or NaN');
-  });
-
-  it('plan.workflow.js takes the plan-loop cap from args, defaulting to 5', () => {
-    assert.match(planWorkflow(), /MAX_PLAN_ROUNDS\s*=\s*Number\(parsedArgs && parsedArgs\.maxPlanRounds\)\s*\|\|\s*5/,
-      'a missing maxPlanRounds must fall back to today\'s 5');
   });
 
   it('the review gate is disabled only by an explicit false — boolean or string', () => {
@@ -219,11 +213,10 @@ describe('doctrine — workflow scripts read knobs from args and default to toda
       'the exception must name the carried findings as mandatory, not merely encouraged');
   });
 
-  it('neither workflow script contains CRLF line endings', () => {
+  it('the workflow script contains no CRLF line endings', () => {
     // The Workflow tool rejects CRLF scripts outright — a stray editor or git
     // setting that rewrites these files breaks every /ship:go run.
     assert.ok(!goWorkflow().includes('\r'), 'go.workflow.js must use LF endings');
-    assert.ok(!planWorkflow().includes('\r'), 'plan.workflow.js must use LF endings');
   });
 });
 
@@ -238,18 +231,6 @@ describe('doctrine — the go skill resolves the profile and passes every knob',
   it('documents the precedence flag > frontmatter > standard', () => {
     assert.match(goSkill(), /flag > /,
       'precedence must be stated, not left to the reader');
-  });
-
-  it('passes maxPlanRounds on the re-invocation as well as the initial invocation', () => {
-    const src = goSkill();
-    const occurrences = src.split('maxPlanRounds').length - 1;
-    assert.ok(occurrences >= 3,
-      `maxPlanRounds must reach every plan.workflow invocation (initial, NEEDS_INPUT re-invocation, headless resume) — found ${occurrences} mentions`);
-    const reinvocation = src.split('RE-INVOKE')[1];
-    assert.ok(reinvocation, 'the NEEDS_INPUT re-invocation instruction must still exist');
-    const argsLiteral = reinvocation.split('\n')[0];
-    assert.ok(argsLiteral.includes('maxPlanRounds'),
-      'a quick-profile loop that hits NEEDS_INPUT must resume at cap 2, not the default 5');
   });
 
   it('passes the three behavioral knobs plus the display name to the build workflow', () => {

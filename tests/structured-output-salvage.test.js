@@ -31,8 +31,6 @@ const SCHEMA_AGENTS = [
   'agents/ship-builder.md',
   'agents/ship-reviewer.md',
   'agents/ship-verifier.md',
-  'agents/ship-plan-reviewer.md',
-  'agents/ship-replanner.md',
 ];
 
 describe('StructuredOutput instruction conflict', () => {
@@ -55,21 +53,6 @@ describe('StructuredOutput instruction conflict', () => {
     }
   });
 
-  it('the fenced block survives for the manual (non-workflow) skill paths', () => {
-    // /ship:build and /ship:plan-verify parse the fenced block; removing it
-    // would break them.
-    const blocks = {
-      'agents/ship-builder.md': 'build_result',
-      'agents/ship-reviewer.md': 'review_result',
-      'agents/ship-verifier.md': 'verify_result',
-      'agents/ship-plan-reviewer.md': 'plan_review_result',
-      'agents/ship-replanner.md': 'replan_result',
-    };
-    for (const [f, tag] of Object.entries(blocks)) {
-      assert.ok(readSrc(f).includes('```' + tag),
-        `${f} must still show the ${tag} fenced block for the manual path`);
-    }
-  });
 });
 
 describe('salvage retry — reviewer', () => {
@@ -339,57 +322,10 @@ describe('stale-scratch fingerprints', () => {
     }
   });
 
-  it('plan review scratch is fingerprinted on PLAN.md content, not the round', () => {
-    // Round numbers repeat across re-invocations (roundOffset only shifts the
-    // history label), so the round alone cannot tell a stale record apart.
-    for (const f of ['agents/ship-plan-reviewer.md', 'ship/workflows/plan.workflow.js']) {
-      const c = readSrc(f);
-      assert.ok(c.includes('plan_hash'), `${f} must key plan-review salvage on a plan fingerprint`);
-      assert.ok(/git hash-object/.test(c), `${f} must compute that fingerprint from PLAN.md content`);
-    }
-  });
 });
 
 describe('salvage retry — plan workflow', () => {
   const wf = () => readSrc('ship/workflows/plan.workflow.js');
-
-  it('plan safeAgent supports a salvage prompt, like the go workflow', () => {
-    const c = wf();
-    assert.ok(/retryPrompt\s*=\s*null/.test(c), 'plan safeAgent must accept an optional retryPrompt');
-    assert.ok(c.includes('agent(retryPrompt || prompt, retryOpts)'),
-      'the plan retry must use the salvage prompt when supplied');
-  });
-
-  it('both plan-loop agents get a salvage retry', () => {
-    const c = wf();
-    assert.ok(c.includes('salvagePlanReviewPrompt(round, reviewFull)'),
-      'the plan reviewer must retry via salvage');
-    assert.ok(c.includes('salvageReplanPrompt(round, replanFull)'),
-      'the replanner must retry via salvage');
-  });
-
-  it('the reviewer is told which round it is, so it can name its scratch file', () => {
-    assert.ok(/Review round: \$\{round\}/.test(wf()),
-      'without the round number the reviewer cannot find or write its scratch record');
-  });
-
-  it('replan salvage reads the scratch record rather than re-revising', () => {
-    // The `### Round n` subsection is written last, so a turn-capped replanner
-    // leaves full edits and no subsection — keying salvage on it redid the
-    // whole revision. The scratch record is written before the first edit.
-    const c = wf();
-    const prompt = c.split('const salvageReplanPrompt')[1].split('// Convergence key')[0];
-    assert.ok(/replan-round-/.test(prompt),
-      'the salvage must read the replanner scratch record the replanner writes');
-    assert.ok(/pending/.test(prompt),
-      'a partial record is resumed from its first pending finding, not redone');
-    assert.ok(/double-apply/.test(prompt),
-      'the danger of a blind replan retry is double-applied edits — say so');
-    assert.ok(/escalated/.test(prompt),
-      'an escalation recorded as escalated findings is reported, not re-decided');
-    assert.ok(!/and stop/.test(prompt),
-      '"and stop" contradicts the StructuredOutput final-action rule and loses the salvaged result');
-  });
 
   it('a one-off plan-verify writes a scratch record too', () => {
     // It has no loop to salvage, but it does have a turn cap: three consecutive
@@ -438,22 +374,9 @@ describe('salvage retry — plan workflow', () => {
     assert.ok(gate.includes('.review-scratch/'), 'the gate must name the single permitted write path');
   });
 
-  it('replanner checks for an already-written round before revising again', () => {
-    const c = readSrc('agents/ship-replanner.md');
-    assert.ok(/Salvage check first/.test(c),
-      'the replanner must detect its own completed round before redoing it');
-  });
 });
 
 describe('salvage retry — scratch cleanup', () => {
-  it('the plan loop clears its round records on terminal outcomes', () => {
-    const c = readSrc('skills/go/SKILL.md');
-    assert.ok(c.includes('.review-scratch/plan-round-*.json'),
-      'go must clear the plan-loop scratch records when the loop ends');
-    assert.ok(/except `NEEDS_INPUT`/.test(c),
-      'a NEEDS_INPUT re-invocation still needs those records — it must be excluded');
-  });
-
   it('both orchestrators clear the scratch cache once findings are persisted', () => {
     for (const f of ['skills/go/SKILL.md']) {
       const c = readSrc(f);

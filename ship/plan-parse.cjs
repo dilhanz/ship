@@ -37,7 +37,7 @@ const PHASE_CLOSE = /^\s*<\/phase>\s*$/;
 // cannot read as anything else: it starts with a letter or digit (never `-`,
 // so it is never an option) and continues with letters, digits, dot,
 // underscore or dash. No whitespace, quotes, `$`, `;`, `|` or backticks.
-// The go and plan workflow scripts cannot require() this file and carry the
+// The go workflow script cannot require() this file and carries the
 // same pattern inline; tests/identifier-hygiene.test.js keeps them in step.
 const SAFE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
