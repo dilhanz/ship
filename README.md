@@ -21,53 +21,50 @@ Zero dependencies, no build step.
 ## Quick start
 
 ```
-/ship:start "your idea"     Interactive brainstorm → CONTEXT.md
-/ship:go                    Everything else: plan → review loop → build → verify
+/ship:go "your idea"        Brainstorm, then plan → review loop → build → verify
+/ship:go "your idea" --pr   The same, then push and open the pull request
 /ship:finish                PR, merge, or keep — then archive
 ```
 
-That's the whole loop. `/ship:start` is the only step that needs you at the keyboard — it probes until the problem, scope, and testable acceptance criteria are pinned down and confirmed. From there, `/ship:go` takes over.
+That's the whole loop. The brainstorm is the only step that needs you at the keyboard — it probes until the problem, scope, and testable acceptance criteria are pinned down and confirmed. From there, `/ship:go` takes over. `/ship:start "your idea"` runs the brainstorm alone if you want to stop there.
 
 ## /ship:go
 
-One command that drives a feature from brainstormed to verified:
-
-1. **Plan** — explores the codebase and writes PLAN.md: concrete tasks with exact files, runnable verify commands, and the contracts pinned (schemas, endpoints, error behavior).
-2. **Plan review loop** — an independent reviewer checks every claim in the plan against the real code. Critical findings trigger a replan, then a re-review — up to 5 rounds. Only an approved plan proceeds to build.
-3. **Build** — a builder agent implements each phase: one atomic commit per task, verify command green before every commit. After each phase, a read-only reviewer re-runs the phase's verify commands and reviews the diff; critical findings get one fix round.
-4. **Verify** — a verifier checks every acceptance criterion against running code, writes and runs adversarial tests against the actual diff, and records everything in VERIFY.md. PASS means proven, not plausible.
-
-The heavy lifting runs in background workflows, so agent output never floods your conversation. `/ship:go` interrupts you at three points: the "Ready to build?" gate, any question the plan loop genuinely can't settle itself, and a verify FAIL, which hands you the fix phase it wrote so you can review it before it is built. Pass `--auto` to skip the build gate. A FAIL still stops an `--auto` run; only `--headless` builds its own fix rounds.
-
-If verify fails, fix tasks are written back into the plan and `/ship:go` picks them up again. If a builder runs out of turns mid-phase, a fresh one resumes from the first pending task — progress is never lost.
-
-## /ship:auto
-
-One command from an idea to a pull request:
+One command that drives a feature to verified:
 
 ```
-/ship:auto "your idea"      Brainstorm, then plan → build → verify → PR
-/ship:auto <slug>           Continue a ledger row or a feature already in flight
+/ship:go "your idea"        Start from a new idea
+/ship:go <slug>             Continue a ledger row or a feature already in flight
+/ship:go <slug> --pr        The same, then push and open the PR
 ```
 
 It starts from any of three places:
 
 - **A quoted idea** — the same brainstorm as `/ship:start`, with the same confirm-before-writing gate. Nothing is built from requirements you have not confirmed.
 - **A ledger row with no folder yet** — brainstormed from the row's one-liner.
-- **A feature already in flight** — completed steps are skipped; a feature living in another worktree is entered without asking.
+- **A feature already in flight** — completed steps are skipped; a feature living in another worktree is entered.
 
-A new feature always gets its own `feature/{slug}` worktree, and the session moves into it without the offer. After the brainstorm is confirmed, the only question that can still fire is one the plan loop genuinely cannot settle itself: no "Ready to build?", no finish offer, no PR / merge / keep choice.
+Then it runs what remains:
 
-How a run ends:
+1. **Plan** — explores the codebase and writes PLAN.md: concrete tasks with exact files, runnable verify commands, and the contracts pinned (schemas, endpoints, error behavior).
+2. **Plan review loop** — an independent reviewer checks every claim in the plan against the real code. Critical findings trigger a replan, then a re-review — up to 5 rounds. Only an approved plan proceeds to build.
+3. **Build** — a builder agent implements each phase: one atomic commit per task, verify command green before every commit. After each phase, a read-only reviewer re-runs the phase's verify commands and reviews the diff; critical findings get one fix round.
+4. **Verify** — a verifier checks every acceptance criterion against running code, writes and runs adversarial tests against the actual diff, and records everything in VERIFY.md. PASS means proven, not plausible.
+5. **Fix rounds** — on a verify FAIL, fix tasks are written back into the plan, built and verified again: 2 rounds by default (`--fix-rounds 0`–`3`), each one after the first only while the failing set shrinks.
+
+The heavy lifting runs in background workflows, so agent output never floods your conversation. `/ship:go` interrupts you only for a question the plan loop or a builder genuinely can't settle itself. Pass `--confirm` to add a "Ready to build?" gate before the build. If a builder runs out of turns mid-phase, a fresh one resumes from the first pending task, and a run survives a context compaction — progress is never lost.
+
+### --pr
+
+Nothing is pushed without `--pr`. With it, a new feature always gets its own `feature/{slug}` worktree, and after the brainstorm is confirmed the only question that can still fire is one the plan loop cannot settle itself. How a `--pr` run ends:
 
 - **PASS** — the test suite runs, the branch is pushed, a ready-for-review PR is opened against the base branch, the feature is archived and its ledger row moves to `## Shipped`. The PR URL is in the final report. The PR is the human review gate.
 - **INCONCLUSIVE** — the same, and the PR body lists the inconclusive criteria; VERIFY.md records the automatic override.
-- **FAIL** — fix rounds run automatically (2 by default, `--fix-rounds 0`–`3`), each one after the first only while the failing set shrinks. When they are spent or refused, the run stops.
-- **Anything else** — a plan loop that cannot converge, a builder stop, a failing test suite at finish, `gh` unavailable, a feature sitting on the base branch: nothing is pushed, no PR is opened, and the report names the reason and the status left behind.
+- **Anything else** — fix rounds spent or not converging, a plan loop that cannot converge, a builder stop, a failing test suite at finish, `gh` unavailable, a feature sitting on the base branch: nothing is pushed, no PR is opened, and the report names the reason and the status left behind.
 
-To resume a stopped run, re-run `/ship:auto {slug}`. `--profile` applies as it does on `/ship:go`.
+To resume a stopped run, re-run `/ship:go {slug} --pr`.
 
-Invoking `/ship:auto` is your authorization for one push and one PR for that feature. It never merges, never force-pushes and never opens a draft.
+Typing `--pr` is your authorization for one push and one PR for that feature. It never merges, never force-pushes and never opens a draft. `/ship:auto` is an alias for `/ship:go … --pr`.
 
 **Several terminals, one run each.** Nothing coordinates runs; each one is self-contained in its own worktree, so launching several features is opening several terminals.
 
@@ -104,7 +101,7 @@ Ship keeps one ordered index of planned features at `.planning/LEDGER.md`. **Pos
 
 A row holds a slug and a one-liner and nothing else. **Everything about a feature lives in `.planning/features/{slug}/`** — context, plan, review, verification — and status is read live from that folder every time the ledger is displayed, so there is no status cell to drift. A row does not need a folder: an idea can sit under `## Next` indefinitely, and `/ship:start` is what gives it one.
 
-`/ship:start` puts the new feature at the top of `## Now`; `/ship:finish` moves it to `## Shipped` (`/ship:auto` performs those same two steps). Nothing else writes the file, so the ordering stays yours.
+`/ship:start` (or the brainstorm inside `/ship:go`) puts the new feature at the top of `## Now`; `/ship:finish` moves it to `## Shipped` (a `--pr` run performs that step itself). Nothing else writes the file, so the ordering stays yours.
 
 **Brainstorm in main, build in a worktree.** `/ship:start` runs in the main checkout and offers, once CONTEXT.md is written, to create a `feature/{slug}` worktree and move the session into it — carrying the feature directory across so the worktree holds the only copy. The ledger stays behind in the main checkout, where it belongs: it indexes the project, not the branch. `/ship:finish` archives from any lane back to the main root, so history survives `git worktree remove`.
 
@@ -124,14 +121,14 @@ Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-v
 
 | Command | What it does |
 |---------|--------------|
-| `/ship:start "idea"` | Intensive brainstorm → CONTEXT.md |
-| `/ship:go [--auto]` | Auto-run everything from plan to verify |
-| `/ship:auto "idea"` | Brainstorm, then everything through to a pull request, with no further prompts |
+| `/ship:go ["idea" \| slug]` | Brainstorm if new, then plan, build, verify and fix rounds |
+| `/ship:go … --pr` | The same, then push and open the pull request, with no further prompts |
+| `/ship:auto "idea"` | Alias for `/ship:go … --pr` |
+| `/ship:start "idea"` | The brainstorm alone → CONTEXT.md |
 | `/ship:ledger [verb]` | Show or reorder the planned-feature ledger |
 | `/ship:plan` | Write or revise the plan only → PLAN.md |
 | `/ship:finish` | PR / merge / keep, then archive the feature |
 | `/ship:status` | All features and where they stand |
-| `/ship:resume` | Pick up where you left off |
 
 ## Under the hood
 

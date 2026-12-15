@@ -7,8 +7,8 @@ The history behind each rule lives in `CHANGELOG.md` and git, not here.
 ## Layout
 
 ```
-skills/*/SKILL.md       8 skills, one per command
-skills/start/references/brainstorm.md   the brainstorm, run inline by /ship:start and /ship:auto
+skills/*/SKILL.md       7 skills, one per command
+skills/start/references/brainstorm.md   the brainstorm, run inline by /ship:start and /ship:go
 agents/*.md             5 agents: plan-reviewer, replanner, builder, reviewer, verifier
 ship/workflows/         go.workflow.js (build → review → verify), plan.workflow.js (plan revision loop)
 ship/*.cjs              helpers, each a module and a CLI (see below)
@@ -32,18 +32,20 @@ Helpers in `ship/`:
 | `resolve-profile.cjs` | resolves a feature's profile to knob values |
 | `find-features.cjs` | resolves feature slugs across every git worktree and the archive |
 | `finish-record.cjs` | /ship:finish's stamps and the archive + ledger move |
-| `auto-run.cjs` | owns a /ship:auto run record (`AUTO.json`) |
+| `auto-run.cjs` | owns a /ship:go run record (`AUTO.json`) and the fix-round rule |
 
 ## Flow
 
 ```
 /ship:ledger             ordered index of planned features      → .planning/LEDGER.md
-/ship:start "idea"       brainstorm (confirmed before writing)  → CONTEXT.md, ledger row, worktree
+/ship:start "idea"       brainstorm only (confirmed before writing) → CONTEXT.md, ledger row, worktree
 /ship:plan               explore code, design tasks             → PLAN.md
-/ship:go                 review the plan, build, verify         → PLAN.md (review appended), REVIEW.md, VERIFY.md
+/ship:go "idea" | slug   brainstorm if new, plan review, build, verify, fix rounds
+                                                                → PLAN.md (review appended), REVIEW.md, VERIFY.md
+/ship:go … --pr          the same, then /ship:finish --pr: push and open the pull request
 /ship:finish             PR, merge, or keep; archive the record
-/ship:auto "idea"        brainstorm, then everything through to a pull request
-/ship:status, /ship:resume
+/ship:auto               alias for /ship:go … --pr
+/ship:status
 ```
 
 Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-verified` → `building` → `built` → `done`. A verify FAIL appends fix tasks and sets the status back to `plan-verified`.
@@ -57,16 +59,17 @@ Status lives in CONTEXT.md frontmatter: `brainstormed` → `planned` → `plan-v
 ## Invariants
 
 - **One commit per task.** Specific files staged, never a bulk `git add`; `git add` and `git commit` are one command. The safety-gate hook enforces the first part.
+- **One fix-round rule.** `auto-run.cjs verdict` decides every fix round, interactive and headless: budget, a pending fix task, a shrinking failing set.
 - **One execution path.** Plan review, build and verify run only inside the workflows. Without the Workflow tool `/ship:go` stops; there is no manual fallback.
 - **Independent review.** Plans and phase diffs are reviewed by a fresh-context agent that did not write them. Reviewers are read-only on source; their one permitted write is a scratch record under `.planning/features/{name}/.review-scratch/`.
 - **Honest verdict.** Any open bug at medium or above fails a verify. The go workflow downgrades a PASS or INCONCLUSIVE that still carries one, a failed checklist row, or a failed trial merge. A reproduced low is recorded and left open.
 - **Only `APPROVED` advances a plan.** Every other plan-loop status leaves the feature at `planned`.
 - **CONTEXT.md is the user's.** Nothing edits its requirements on a reviewer's say-so.
-- **Nothing is pushed without the user's own invocation.** `/ship:auto` pushes only on PASS or INCONCLUSIVE, never merges, never force-pushes, never opens a draft. A file on disk (such as `AUTO.json`) never authorizes a push.
+- **Nothing is pushed without the user's own invocation.** Only `--pr`, typed by the user on `/ship:go` or `/ship:finish` (or `/ship:auto`, its alias), pushes. It pushes only on PASS or INCONCLUSIVE, never on the base branch, never merges, never force-pushes, never opens a draft, and is refused under `--headless`. A file on disk (such as `AUTO.json`) never authorizes a push.
 - **Identifiers are plain tokens.** Slugs, phase ids, task ids and commit ids reach shell command lines inside agent prompts. `SAFE_TOKEN` in `ship/plan-parse.cjs` is the one rule; both workflow scripts carry an inline copy because they cannot `require()` anything, and `tests/identifier-hygiene.test.js` keeps the copies in step.
 - **Structured output is the final action.** Every agent the workflows call must be told that calling `StructuredOutput` is its last act, on the normal path and on every salvage path. Otherwise the harness throws `subagent completed without calling StructuredOutput`.
 - **Helpers degrade, never die.** A helper the go skill reads through a pipe exits 0 with valid JSON and a `warning`; it never calls `process.exit()`.
-- **The ledger belongs to the user.** It lives at the main worktree root. Only `/ship:ledger`, `/ship:start` (and `/ship:auto` through start's section) and `/ship:finish` write it.
+- **The ledger belongs to the user.** It lives at the main worktree root. Only `/ship:ledger`, `/ship:start` (and `/ship:go` through start's section) and `/ship:finish` write it.
 - **The headless contract is an API.** `ship/docs/headless.md` defines `OUTCOME.json` and the outcome vocabulary that external callers rely on. Change it deliberately.
 - **Public repository.** Describe fixes generically. Never name the private projects or runs a change came from.
 
