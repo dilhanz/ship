@@ -1,5 +1,39 @@
 # Changelog
 
+## 6.0.0
+
+Major release: Ship is slimmed down to one command and one execution path. `/ship:go` takes a feature from an idea to verified, and with `--pr` on to a pull request. The manual step-by-step commands, the plan revision loop, workflow profiles and the legacy installer are removed, and most of what the go skill did from prose is now code.
+
+### Breaking
+
+- **One command.** `/ship:go` starts from a quoted idea (brainstormed first), a ledger row, or a feature already in flight, and continues an in-flight feature from its status.
+  - `/ship:resume` is removed; `/ship:go {slug}` continues a feature, entering the worktree that holds it.
+  - `/ship:build`, `/ship:verify` and `/ship:plan-verify` are removed. Plan review, build and verify run only inside `/ship:go`, which needs the Workflow tool and stops with a clear message without it.
+  - `/ship:design` and `/ship:help` are removed. The `deviation-rules`, `git-commits` and `tdd` skills are folded into the builder agent.
+  - `/ship:auto` is an alias for `/ship:go … --pr`. `/ship:finish {slug} --pr` is a flag you can type yourself.
+- **No build gate and automatic fix rounds by default.** `/ship:go` no longer stops at "Ready to build?" (`--confirm` restores it) and no longer stops at the first verify FAIL: it runs up to 2 fix rounds while the failing set shrinks (`--fix-rounds 0` restores the old behaviour). `--auto` is accepted and ignored.
+- **Nothing is pushed without `--pr`.** `--pr` pushes the branch and opens a ready-for-review pull request after a passing verify. It never runs on the base branch, never merges, never force-pushes and never opens a draft. `/ship:go --headless --pr` is an `error`.
+- **The plan is reviewed once.** One independent review, at most one revision in the main session, and one re-review. The plan workflow and the replanner agent are removed. Headless `stuck` is never emitted (the word stays in the vocabulary), `unresolved` means CRITICAL findings survived the one revision, and QUESTIONS.md `roundOffset` is now the count of archived answered files.
+- **Workflow profiles are removed.** `--quick` skips the per-phase review and narrows verification to the acceptance criteria. `--profile quick` is still accepted as `--quick`; the `thorough` profile and the `profile:` line in CONTEXT.md are gone, and `--build-mode` and `SHIP_BUILD_MODE` with them.
+  - Record strings changed: REVIEW.md reads `Status: SKIPPED (--quick)` and VERIFY.md reads `Stage 2 narrowed by --quick: …`. Anything that searched for the old "profile" wording needs updating.
+- **Planning records are checked in by default.** `/ship:finish` commits the archived feature record and the ledger row on the feature branch unless git ignores `.planning/`. A repository opts out by adding `.planning/` to `.gitignore`; then the archive moves to the main worktree and nothing is committed.
+- **The legacy installer is removed.** `npx github:dilhanz/ship` no longer installs anything; install with `claude plugin install ship`.
+- **The statusline and the context-usage warnings are removed.** If your `~/.claude/settings.json` `statusLine` points at Ship's `hooks/statusline.cjs`, repoint it.
+
+### Added
+
+- **`ship/record.cjs`.** `reconcile` applies a go workflow result to the feature record: the phase marks, REVIEW.md, the CONTEXT.md status, and for a downgraded verdict the VERIFY.md status line and the pending fix phase. `outcome` writes the headless `OUTCOME.json`, whose schema is unchanged. The go skill reports from the helper's summary and makes none of those writes by hand.
+- **A run record for every run.** Each `/ship:go` run writes `.planning/features/{slug}/AUTO.json` while it is in flight and removes it when it ends, so a run survives a context compaction with or without `--pr`.
+- **A builder that needs context asks.** On `NEEDS_CONTEXT` an interactive run asks you, records the answer in the stopped task, and runs the workflow again, at most twice per run. Headless and `--pr` runs still stop.
+
+### Fixed
+
+- **The sync with main runs in repositories that check `.planning/` in.** The feature's planning files are uncommitted until finish, and the sync step treated them as a dirty tree and never ran.
+
+### Tests
+
+- Tests that asserted on the wording of skills, agents, docs or script source are deleted. The suite now executes code (helpers, hooks, the workflow script through a harness) and keeps a few structural checks.
+
 ## 5.34.0
 
 Minor release: `/ship:finish` and `/ship:auto` work cleanly in repositories that track `.planning/` in git and in worktree-isolated sessions.
