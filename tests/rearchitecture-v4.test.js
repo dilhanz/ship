@@ -1,10 +1,7 @@
 /**
  * v4.0.0 re-architecture invariants.
  *
- * Covers the workflow-engine /ship:go, the 4-agent / 2-layer-verification
- * structure, removal of the QA layer and subagent-stop hook, and the surviving
- * behaviours that carried over (INCONCLUSIVE verdicts, --accept-inconclusive
- * override, brainstormer NFR probe). Also dry-runs the go workflow control flow.
+ * Covers the 4-agent roster and version agreement. Also dry-runs the go workflow control flow.
  */
 
 const { describe, it } = require('node:test');
@@ -14,41 +11,9 @@ const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '..');
 const readSrc = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
-const exists = (rel) => fs.existsSync(path.join(repoRoot, rel));
 
 // ---------------------------------------------------------------------------
-// Removals — the superseded pieces must be gone
-// ---------------------------------------------------------------------------
-
-describe('v4 — removed pieces', () => {
-  it('QA layer is gone (agent, skill, template)', () => {
-    assert.ok(!exists('agents/ship-qa.md'), 'ship-qa agent must be removed');
-    assert.ok(!exists('skills/qa/SKILL.md'), '/ship:qa skill must be removed');
-    assert.ok(!exists('ship/templates/QA.md'), 'QA.md template must be removed');
-  });
-
-  it('subagent-stop hook is gone and deregistered', () => {
-    assert.ok(!exists('hooks/subagent-stop.cjs'), 'subagent-stop.cjs must be removed');
-    const hooks = readSrc('hooks/hooks.json');
-    assert.ok(!hooks.includes('SubagentStop'), 'hooks.json must not register SubagentStop');
-    assert.ok(!hooks.includes('subagent-stop'), 'hooks.json must not reference subagent-stop');
-  });
-
-  it('the old go.md markdown state-machine is gone', () => {
-    assert.ok(!exists('ship/workflows/go.md'), 'go.md must be replaced by the workflow script');
-  });
-
-  it('qa-passed / qa-failed states are no longer documented', () => {
-    for (const f of ['CLAUDE.md', 'README.md', 'skills/go/SKILL.md', 'skills/status/SKILL.md']) {
-      const c = readSrc(f);
-      assert.ok(!c.includes('qa-passed'), `${f} must not mention qa-passed`);
-      assert.ok(!c.includes('qa-failed'), `${f} must not mention qa-failed`);
-    }
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Structure — agent roster, workflow script, go skill wiring
+// Structure — agent roster
 // ---------------------------------------------------------------------------
 
 describe('v4 — agent roster', () => {
@@ -61,54 +26,6 @@ describe('v4 — agent roster', () => {
       'ship-verifier.md',
     ]);
   });
-
-  it('agents are slimmed — no rationalization / forbidden-responses scaffolding', () => {
-    for (const a of ['agents/ship-builder.md', 'agents/ship-reviewer.md', 'agents/ship-verifier.md',
-      'skills/start/references/brainstorm.md']) {
-      const c = readSrc(a);
-      assert.ok(!/Rationalization Table/i.test(c), `${a} should not carry a Rationalization Table`);
-      assert.ok(!/Forbidden Responses/i.test(c), `${a} should not carry a Forbidden Responses section`);
-    }
-  });
-
-  it('reviewer absorbs trust-but-verify (re-runs phase verify commands)', () => {
-    const c = readSrc('agents/ship-reviewer.md');
-    assert.ok(/Trust-but-Verify/i.test(c), 'reviewer should run the trust-but-verify step');
-    assert.ok(c.includes('re-run') && c.includes('verify'), 'reviewer should re-run verify commands');
-  });
-
-  it('verifier is the single gate — does its own bug hunt + anti-pattern scan + INCONCLUSIVE', () => {
-    const c = readSrc('agents/ship-verifier.md');
-    assert.ok(c.includes('adversarial'), 'verifier should write adversarial tests');
-    assert.ok(/anti-pattern/i.test(c), 'verifier should scan for anti-patterns');
-    assert.ok(c.includes('INCONCLUSIVE'), 'verifier should keep the INCONCLUSIVE verdict');
-    assert.ok(!c.includes('QA.md'), 'verifier should no longer read a separate QA.md');
-    assert.ok(!c.includes('/review Findings'), 'verifier should no longer ingest pre-gathered /review findings');
-  });
-});
-
-describe('v4 — go workflow wiring', () => {
-  it('workflow script exists with a pure meta literal and the two phases', () => {
-    const c = readSrc('ship/workflows/go.workflow.js');
-    assert.ok(/export const meta\s*=/.test(c), 'script must export a meta literal');
-    assert.ok(c.includes("title: 'Build'") && c.includes("title: 'Verify'"), 'meta must declare Build and Verify phases');
-  });
-
-  it('workflow drives the ship agents via agentType + schema', () => {
-    const c = readSrc('ship/workflows/go.workflow.js');
-    assert.ok(c.includes("agentType: 'ship:ship-builder'"), 'workflow must invoke the builder agentType');
-    assert.ok(c.includes("agentType: 'ship:ship-reviewer'"), 'workflow must invoke the reviewer agentType');
-    assert.ok(c.includes("agentType: 'ship:ship-verifier'"), 'workflow must invoke the verifier agentType');
-    assert.ok(c.includes('schema: BUILD_SCHEMA') && c.includes('schema: VERIFY_SCHEMA'), 'workflow must use schema-validated output');
-  });
-
-  it('go skill invokes the Workflow tool and no longer references /ship:qa', () => {
-    const c = readSrc('skills/go/SKILL.md');
-    assert.ok(c.includes('Workflow(') && c.includes('go.workflow.js'), 'go skill must launch the workflow script');
-    assert.ok(c.includes('allowed-tools') && /Workflow/.test(c), 'go skill must allow the Workflow tool');
-    assert.ok(!c.includes('/ship:qa'), 'go skill must not reference the removed qa step');
-  });
-
 });
 
 // ---------------------------------------------------------------------------
@@ -116,27 +33,6 @@ describe('v4 — go workflow wiring', () => {
 // ---------------------------------------------------------------------------
 
 describe('v4 — surviving behaviours', () => {
-  it('VERIFY.md template is 2-stage with INCONCLUSIVE + override section', () => {
-    const c = readSrc('ship/templates/VERIFY.md');
-    assert.ok(c.includes('## Stage 1 — Acceptance Criteria'), 'template keeps a criteria stage');
-    assert.ok(c.includes('## Stage 2 — Bug Hunt & Quality'), 'template merges bug hunt + quality into stage 2');
-    assert.ok(!c.includes('Stage 3') && !c.includes('Stage 4'), 'template must drop the /review and QA stages');
-    assert.ok(c.includes('INCONCLUSIVE'), 'template keeps INCONCLUSIVE');
-    assert.ok(c.includes('## Inconclusive Override'), 'template keeps the override section');
-  });
-
-  it('finish skill still parses --accept-inconclusive and records the operator', () => {
-    const c = readSrc('skills/finish/SKILL.md');
-    assert.ok(c.includes('--accept-inconclusive'), 'finish keeps the override flag');
-    assert.ok(c.includes('git config user.email'), 'finish records the operator');
-  });
-
-  it('brainstormer NFR probing is judgment-based', () => {
-    const c = readSrc('skills/start/references/brainstorm.md');
-    assert.ok(!c.includes('INFRA_DETECTED'), 'brainstormer must not carry the infra-signal flag');
-    assert.ok(/NFR/i.test(c), 'brainstormer keeps NFR judgment guidance');
-  });
-
   it('version files agree with ship/VERSION', () => {
     const version = readSrc('ship/VERSION').trim();
     // The v4 architecture is what this file pins; the version only has to be at

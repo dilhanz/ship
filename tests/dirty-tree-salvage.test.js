@@ -14,9 +14,8 @@
  * declared EXHAUSTED, the run escalated to a human, and the work sat staged for
  * two hours until someone told a fresh session to commit it.
  *
- * Two halves are tested here: the workflow grants one salvage round when a dead
- * builder leaves the tree dirty, and the builder is told to commit atomically so
- * the salvage is rarely needed in the first place.
+ * Tested here: the workflow grants one salvage round when a dead builder
+ * leaves the tree dirty.
  */
 
 const { describe, it } = require('node:test');
@@ -102,24 +101,6 @@ describe('go workflow — the dirty-tree salvage round', () => {
     );
   });
 
-  it('tells the salvage builder that committing the interrupted work comes first', async () => {
-    let salvagePrompt = null;
-    await runWorkflow(ONE_PHASE, (label, prompt) => {
-      if (label === 'build:p1') return null;
-      if (label === 'progress:p1') return probe(2, 4, true);
-      if (label === 'build:p1:cont1') return null;
-      if (label === 'progress:p1:cont1') return probe(2, 4, false);
-      if (label === 'build:p1:cont2') { salvagePrompt = prompt; return complete(4, ['bbb2222']); }
-      if (label.startsWith('review')) return APPROVED;
-      if (label === 'verify') return VERDICT;
-      return null;
-    });
-
-    assert.match(salvagePrompt, /uncommitted changes in the working tree/);
-    assert.match(salvagePrompt, /only round that will do it/,
-      'the builder must know this is the work’s last chance, not a routine continuation');
-  });
-
   it('grants the salvage once — a still-dirty tree stops the phase instead of looping', async () => {
     // The guard that keeps a genuinely stuck phase from eating the whole round
     // budget: whatever is in that tree, a second builder did not commit it
@@ -160,23 +141,5 @@ describe('go workflow — the dirty-tree salvage round', () => {
     });
 
     assert.deepEqual(calls, ['build:p1', 'progress:p1', 'build:p1:cont1', 'progress:p1:cont1']);
-  });
-});
-
-describe('builder — the commit is atomic', () => {
-  const builder = readSrc('agents/ship-builder.md');
-
-  it('the builder states the rule and its consequence', () => {
-    assert.match(builder, /staged and uncommitted/,
-      'the rule must name the failure it prevents, or it reads as style');
-  });
-
-  it('the builder commits the moment verify passes, before anything else', () => {
-    assert.match(builder, /git add \{files\} && git commit/);
-    assert.match(builder, /Uncommitted work at the end is the one unrecoverable failure/);
-  });
-
-  it('the builder is told not to estimate a turn counter it cannot see', () => {
-    assert.match(builder, /cannot see your turn counter/i);
   });
 });

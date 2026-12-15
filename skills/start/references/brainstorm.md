@@ -30,15 +30,7 @@ If the feature involves something uncertain (new integration, unfamiliar pattern
 
 ## Phase 4 — Play Back and Confirm
 
-Once you genuinely understand it (not before), play your understanding back before writing anything. The summary covers the problem, the solution, the key decisions, the scope boundary, the acceptance criteria, and the workflow profile.
-
-**Workflow profile:** pick one and give it a one-line rationale in the summary.
-
-- `quick` — a trivial, small-diff fix whose acceptance criteria are test-backed. It skips the per-phase review gate and narrows verification to criteria-only, so use it only where that trade is obviously safe.
-- `thorough` — large or risky multi-phase work that may need extra builder continuation rounds.
-- `standard` — everything else, and the default whenever you are unsure.
-
-`/ship:go --profile {p}` overrides it per run, so the choice is not final.
+Once you genuinely understand it (not before), play your understanding back before writing anything. The summary covers the problem, the solution, the key decisions, the scope boundary and the acceptance criteria.
 
 Then use `AskUserQuestion` to confirm ("Does this capture what you want? Anything to adjust?" with "Looks good" / "Needs changes"). If changes are wanted, revise the summary and ask again. Write nothing until the user approves — by that option, an approving option you added, or approval typed into "Other". An approval that comes with an amendment ("looks good, but also…") folds the amendment into the summary first.
 
@@ -51,7 +43,6 @@ Create `.planning/features/{name}/CONTEXT.md` from the confirmed summary:
 feature: "{name}"
 status: brainstormed
 created: "{today's date}"
-profile: {quick | standard | thorough}
 ---
 
 ## Problem
@@ -93,7 +84,7 @@ profile: {quick | standard | thorough}
 [Relevant findings, or "No research needed."]
 ```
 
-Every requirement in the file — problem, solution, decisions, scope, acceptance criteria, profile — is one the user confirmed; none enters at this step. `## Codebase Notes` and `## Research Notes` are the exception: they record what you found while exploring and researching, not requirements, so fill them in even though the summary did not play them back. Then output:
+Every requirement in the file — problem, solution, decisions, scope, acceptance criteria — is one the user confirmed; none enters at this step. `## Codebase Notes` and `## Research Notes` are the exception: they record what you found while exploring and researching, not requirements, so fill them in even though the summary did not play them back. Then output:
 
 ```
 ## BRAINSTORM COMPLETE

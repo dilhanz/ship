@@ -1,10 +1,8 @@
 /**
  * Verifier-authored adversarial tests for go-path-reliability.
  *
- * The feature's own suite asserts the *source text* of go.workflow.js. That
- * catches prose drift but cannot catch a logic error: an assertion on a string
- * passes whether or not the code around it runs. These tests execute the real
- * thing instead —
+ * An assertion on source text passes whether or not the code around it runs.
+ * These tests execute the real thing instead —
  *
  *   1. `ship/verify-scratch.cjs` against real fixture git repositories, driven
  *      through both the module API and the CLI, including the degrade paths;

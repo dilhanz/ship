@@ -152,12 +152,12 @@ describe('go workflow — per-task build dispatch', () => {
   });
 
   it('a task reporting concerns makes the phase COMPLETE_WITH_CONCERNS', async () => {
-    const { result } = await run(src, args({ reviewGate: false }), (label) => {
+    const { result } = await run(src, args({ quick: true }), (label) => {
       if (label === 'build:p1:t1') return { ...done(['aaa1111']), status: 'COMPLETE_WITH_CONCERNS', concerns: ['flaky'] };
       return happy(label);
     });
     assert.deepEqual(result.completed[0].concerns, ['flaky']);
-    assert.equal(result.completed[0].reviewStatus, 'SKIPPED_BY_PROFILE');
+    assert.equal(result.completed[0].reviewStatus, 'SKIPPED_QUICK');
     assert.equal(result.completed[0].builderEvidence.length, 1);
   });
 

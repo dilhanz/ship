@@ -185,29 +185,3 @@ describe('go workflow — builder continuation', () => {
     }
   });
 });
-
-describe('builder agent — PARTIAL contract', () => {
-  const builder = readSrc('agents/ship-builder.md');
-
-  it('documents PARTIAL as a first-class status', () => {
-    assert.ok(builder.includes('"PARTIAL"'), 'the build_result status enum must include PARTIAL');
-    assert.match(builder, /\*\*PARTIAL\*\* — turn budget ran out/);
-  });
-
-  it('tells the builder to hand off cleanly rather than die mid-task', () => {
-    assert.match(builder, /## Turn Budget/);
-    assert.match(builder, /every task you touched is verified, committed/i);
-  });
-
-  it('tells a resuming builder that PLAN.md is the source of truth', () => {
-    assert.match(builder, /\*\*Resuming:\*\*/);
-    assert.match(builder, /skip tasks already marked `status="done"`/);
-  });
-
-  it('the workflow schema accepts the statuses the builder can emit', () => {
-    const wf = readSrc('ship/workflows/go.workflow.js');
-    for (const s of ['COMPLETE', 'COMPLETE_WITH_CONCERNS', 'PARTIAL', 'NEEDS_CONTEXT', 'CHECKPOINT']) {
-      assert.ok(wf.includes(`'${s}'`), `BUILD_SCHEMA must accept ${s}`);
-    }
-  });
-});

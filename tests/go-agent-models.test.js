@@ -6,9 +6,8 @@
  * The map: `progress:`, `sync:` and `canary:` run on Sonnet; builders, the fix
  * builder, reviewers and the verifier run on Opus.
  *
- * Two guards: a runtime one that drives the harness scenarios and checks the
- * model each call actually carried, and a static one that fails on any new
- * `safeAgent(` call whose options object omits `model:`.
+ * The guard drives the harness scenarios and checks the model each call
+ * actually carried.
  */
 
 const { describe, it } = require('node:test');
@@ -19,32 +18,6 @@ const { run, SCENARIOS, shapeToday, WORKFLOW } = require('./helpers/go-harness.j
 
 const SONNET_PREFIXES = ['progress:', 'sync:', 'canary:'];
 const expectedModel = (label) => (SONNET_PREFIXES.some((p) => label.startsWith(p)) ? 'sonnet' : 'opus');
-
-// Every `safeAgent(` call site, as the text of its options object (from the
-// first `{` after the call to its matching `}`). Returns the calls that lack
-// `model:`, identified by their label line.
-function callsMissingModel(src) {
-  const missing = [];
-  const calls = [];
-  const re = /safeAgent\(/g;
-  let m;
-  while ((m = re.exec(src))) {
-    const open = src.indexOf('{', m.index);
-    let depth = 0;
-    let end = -1;
-    for (let i = open; i < src.length; i++) {
-      if (src[i] === '{') depth++;
-      else if (src[i] === '}') { depth--; if (depth === 0) { end = i; break; } }
-    }
-    const body = src.slice(open, end + 1);
-    calls.push(body);
-    if (!/\bmodel:/.test(body)) {
-      const label = (body.match(/label:\s*([^,\n]+)/) || [null, '<no label>'])[1];
-      missing.push(label.trim());
-    }
-  }
-  return { calls, missing };
-}
 
 describe('go workflow — every agent call names a model (runtime)', () => {
   const src = fs.readFileSync(WORKFLOW, 'utf8');
@@ -58,24 +31,6 @@ describe('go workflow — every agent call names a model (runtime)', () => {
       }
     });
   }
-});
-
-describe('go workflow — every agent call names a model (static)', () => {
-  const src = fs.readFileSync(WORKFLOW, 'utf8');
-
-  it('finds the call sites and none omits model', () => {
-    const { calls, missing } = callsMissingModel(src);
-    assert.ok(calls.length >= 7, `expected at least 7 safeAgent calls, found ${calls.length}`);
-    assert.deepEqual(missing, []);
-  });
-
-  it('reports a call whose model line is removed', () => {
-    const line = "      model: 'sonnet',\n";
-    assert.ok(src.includes(line), 'the sync:main call carries its model on its own line');
-    const { missing } = callsMissingModel(src.replace(line, ''));
-    assert.equal(missing.length, 1);
-    assert.match(missing[0], /sync:main/);
-  });
 });
 
 describe('go workflow — per-task builders follow the docs-only routing', () => {

@@ -17,7 +17,7 @@
 // is not one path segment never touches the filesystem.
 //
 // Usage (from the checkout that holds the feature):
-//   node auto-run.cjs start <slug> --session <id> [--pr] [--fix-rounds <n>] [--profile <p>] [--resume]
+//   node auto-run.cjs start <slug> --session <id> [--pr] [--fix-rounds <n>] [--quick] [--resume]
 //   node auto-run.cjs get <slug>
 //   node auto-run.cjs workflow <slug> <plan|build> <taskId>
 //   node auto-run.cjs workflow <slug> clear
@@ -35,7 +35,7 @@ const RECORD_FILE = 'AUTO.json';
 const LOCK_FILE = 'AUTO.json.lock';
 const DEFAULT_FIX_ROUNDS = 2;
 const MAX_FIX_ROUNDS = 3;
-const WORKFLOW_KINDS = ['plan', 'build'];
+const WORKFLOW_KINDS = ['build'];
 const UNSUBSTITUTED_SESSION = 'CLAUDE_SESSION_ID';
 const LOCK_WAIT_MS = 5000;
 // Stale threshold stays below the wait, so a waiter outlives a lock a killed
@@ -176,12 +176,6 @@ function parseFixRounds(value) {
   return /^[0-9]$/.test(v) && Number(v) <= MAX_FIX_ROUNDS ? Number(v) : undefined;
 }
 
-function normalizeProfile(value) {
-  if (typeof value !== 'string') return null;
-  const v = value.trim();
-  return v === '' ? null : v;
-}
-
 /** A whole non-negative number from a CLI string or a number, else null. */
 function parseCount(value) {
   if (typeof value === 'number') return Number.isInteger(value) && value >= 0 ? value : null;
@@ -192,7 +186,7 @@ function parseCount(value) {
   return Number.isSafeInteger(n) ? n : null;
 }
 
-function freshRecord(slug, session, fixRounds, profile, pr) {
+function freshRecord(slug, session, fixRounds, quick, pr) {
   return {
     feature: slug,
     session,
@@ -201,7 +195,7 @@ function freshRecord(slug, session, fixRounds, profile, pr) {
     fixRounds: fixRounds === undefined ? DEFAULT_FIX_ROUNDS : fixRounds,
     fixRoundsUsed: 0,
     failingSets: [],
-    profile,
+    quick: quick === true,
     workflow: null,
   };
 }
@@ -241,7 +235,7 @@ function excludeRunRecord(cwd) {
  * Start (or resume) a run record.
  *
  * @param {string} slug
- * @param {{ cwd?: string, session?: string, pr?: boolean, fixRounds?: string|number, profile?: string, resume?: boolean }} [opts]
+ * @param {{ cwd?: string, session?: string, pr?: boolean, fixRounds?: string|number, quick?: boolean, resume?: boolean }} [opts]
  */
 function start(slug, opts) {
   if (!isValidSlug(slug)) return invalidSlug(slug);
@@ -253,7 +247,6 @@ function start(slug, opts) {
     }
     const session = normalizeSession(o.session);
     const fixRounds = parseFixRounds(o.fixRounds);
-    const profile = normalizeProfile(o.profile);
 
     const excluded = excludeRunRecord(resolveCwd(o));
     return withLock(dir, () => {
@@ -261,12 +254,12 @@ function start(slug, opts) {
       if (existing) {
         if (session !== null) existing.session = session;
         if (fixRounds !== undefined) existing.fixRounds = fixRounds;
-        if (profile !== null) existing.profile = profile;
+        if (o.quick === true) existing.quick = true;
         if (o.pr === true) existing.pr = true;
         writeRecord(dir, existing);
         return { ok: true, resumed: true, excluded, record: existing };
       }
-      const record = freshRecord(slug, session, fixRounds, profile, o.pr === true);
+      const record = freshRecord(slug, session, fixRounds, o.quick === true, o.pr === true);
       writeRecord(dir, record);
       return { ok: true, resumed: false, excluded, record };
     });
@@ -305,14 +298,14 @@ function update(slug, opts, label, fn) {
  * Record the workflow in flight.
  *
  * @param {string} slug
- * @param {string} kind - `plan` | `build`
+ * @param {string} kind - `build`
  * @param {string} taskId
  * @param {{ cwd?: string }} [opts]
  */
 function setWorkflow(slug, kind, taskId, opts) {
   if (!isValidSlug(slug)) return invalidSlug(slug);
   if (!WORKFLOW_KINDS.includes(kind)) {
-    return fail(`unknown workflow kind '${String(kind)}' — expected plan, build or clear`);
+    return fail(`unknown workflow kind '${String(kind)}' — expected build or clear`);
   }
   const id = typeof taskId === 'string' ? taskId.trim() : '';
   if (id === '') return fail('workflow needs a task id');
@@ -439,7 +432,7 @@ function end(slug, opts) {
   }
 }
 
-const VALUE_FLAGS = ['session', 'fix-rounds', 'profile'];
+const VALUE_FLAGS = ['session', 'fix-rounds'];
 
 /** Split argv into positionals and flags; `--flag value` and `--flag=value` both work. */
 function parseArgs(argv) {
@@ -487,7 +480,7 @@ function run(argv, opts) {
           session: flags.session,
           pr: flags.pr === true,
           fixRounds: flags['fix-rounds'],
-          profile: flags.profile,
+          quick: flags.quick === true,
           resume: flags.resume === true,
         });
       case 'get':

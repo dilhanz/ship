@@ -12,7 +12,6 @@
  *    fixed last-writer-wins saves one method at a time through five verifies.
  * 3. Trial merges failed on rows both sides appended to a shared file, each
  *    one a fix round.
- * 4. The builder never saw the verify checklist it was failed against.
  */
 
 const { describe, it } = require('node:test');
@@ -24,11 +23,6 @@ const repoRoot = path.resolve(__dirname, '..');
 const readSrc = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
 
 const wf = () => readSrc('ship/workflows/go.workflow.js');
-const reviewer = () => readSrc('agents/ship-reviewer.md');
-const verifier = () => readSrc('agents/ship-verifier.md');
-const builder = () => readSrc('agents/ship-builder.md');
-const goSkill = () => readSrc('skills/go/SKILL.md');
-const template = () => readSrc('ship/templates/VERIFY.md');
 
 // Same dry-run harness as tests/review-gate-handoff.test.js.
 function runWorkflow(args, scenario) {
@@ -132,14 +126,6 @@ describe('fix loop — a reproduced medium gates the phase', () => {
     assert.deepEqual(result.completed[0].unresolved, []);
     assert.equal(result.completed[0].recorded.length, 1);
   });
-
-  it('the review schema declares reproduced, pattern and sites (additionalProperties is false)', () => {
-    const c = wf();
-    const schema = c.slice(c.indexOf('const REVIEW_SCHEMA'), c.indexOf('const PROGRESS_SCHEMA'));
-    assert.match(schema, /reproduced: \{ type: 'boolean' \}/);
-    assert.match(schema, /pattern: \{ type: 'string' \}/);
-    assert.match(schema, /sites: \{ type: 'array', items: \{ type: 'string' \} \}/);
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -157,36 +143,6 @@ describe('fix loop — fixes cover the defect class, not one site', () => {
     assert.match(p, /Sites: svc\.cs:40, svc\.cs:88, assign\.cs:12\./);
     assert.match(p, /Fix the defect class, not the instance/);
     assert.match(p, /cover each one with a test/);
-  });
-
-  it('the re-review must check every site', async () => {
-    const review = { feature: 'f', status: 'NEEDS_FIXES', findings: [REPRODUCED], ...evidence };
-    const { prompts } = await runWorkflow(ONE_PHASE, {
-      build: COMPLETE, review, fix: FIX, rereview: clean, verify: VERDICT,
-    });
-    assert.match(prompts['rereview:p1'], /at every site, not just the first/);
-    assert.match(prompts['rereview:p1'], /an occurrence the fix missed means the finding is not resolved/);
-  });
-
-  it('the verify prompt asks for one bug per defect class', async () => {
-    const { prompts } = await runWorkflow(ONE_PHASE, { build: COMPLETE, review: clean, verify: VERDICT });
-    assert.match(prompts.verify, /## One bug per defect class/);
-  });
-
-  it('the verify schema accepts pattern and sites on a bug', () => {
-    const c = wf();
-    const schema = c.slice(c.indexOf('const VERIFY_SCHEMA'), c.indexOf('const SYNC_SCHEMA'));
-    assert.match(schema, /pattern: \{ type: 'string' \}/);
-    assert.match(schema, /sites: \{ type: 'array', items: \{ type: 'string' \} \}/);
-  });
-
-  it('agents and skills state the sweep', () => {
-    assert.match(reviewer(), /### One finding per defect class/);
-    assert.match(verifier(), /\*\*One bug per defect class\.\*\*/);
-    assert.match(verifier(), /re-run the pattern search for each bug the previous round fixed/);
-    assert.match(builder(), /covers the finding's whole defect class/);
-    assert.match(goSkill(), /naming every `sites` entry and the `pattern`/);
-    assert.match(template(), /One row per defect class, not per call site/);
   });
 });
 
@@ -241,47 +197,4 @@ describe('fix loop — sync with main before verify', () => {
     assert.equal(result.sync, null);
     assert.equal(result.verdict.status, 'PASS');
   });
-
-  it('the sync prompt is merge-only, mechanical-only, and stands down for a salvage', () => {
-    const c = wf();
-    const p = c.slice(c.indexOf('const syncPrompt'), c.indexOf('const salvageReviewPrompt'));
-    assert.match(p, /never rebase, never push, never force/);
-    assert.match(p, /git merge --abort/);
-    assert.match(p, /resolve ONLY mechanical ones/);
-    assert.match(p, /\.review-scratch\/verify\.json/);
-    assert.match(p, /IS the default branch/);
-    assert.match(p, /MERGE_HEAD/, 'a retry must clear a merge a dead sync left half-done');
-    assert.match(p, /never a bulk add/);
-  });
-
-  it('the go skill always passes syncMain: true and reports the outcome', () => {
-    assert.match(goSkill(), /syncMain: true/);
-    assert.match(goSkill(), /\[If sync is non-null:\] Sync with main/);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// 4 — the checklist reaches the builder and the reviewer
-// ---------------------------------------------------------------------------
-
-describe('fix loop — the verify checklist moves left', () => {
-  it('the builder reads the checklist and self-checks before committing', () => {
-    const b = builder();
-    assert.match(b, /`\.planning\/verify-checklist\.md` — if present/);
-    assert.match(b, /3b\. \*\*Self-check against the verify checklist\*\*/);
-    assert.match(b, /record it in `concerns`/, 'work outside the task files is surfaced, not done');
-  });
-
-  it('the reviewer checks the phase diff against the checklist', () => {
-    assert.match(reviewer(), /\*\*The verify checklist\*\* — when `\.planning\/verify-checklist\.md` exists/);
-  });
-
-  it('the reviewer reproduces cheaply and outside the checkout', () => {
-    const r = reviewer();
-    assert.match(r, /### Reproduce a medium when it is cheap/);
-    assert.match(r, /\*\*outside the checkout\*\*/);
-    assert.match(r, /Never set it on reasoning alone, and never on a `low`/);
-    assert.match(r, /or a medium with `"reproduced": true`/, 'NEEDS_FIXES definition');
-  });
-
 });

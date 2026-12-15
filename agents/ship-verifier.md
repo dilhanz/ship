@@ -31,7 +31,7 @@ Your prompt may also carry an **Unresolved Review Findings** block and a **Recor
 
 Default depth is **full**: Stage 1 and Stage 2 both run in their entirety. This is what you do unless your prompt says otherwise.
 
-When your prompt carries an explicit **"Verification depth: criteria-only"** instruction (a workflow profile narrowed this run):
+When your prompt carries an explicit **"Verification depth: criteria-only"** instruction (a `/ship:go --quick` run):
 
 - **Skip** 2a (test-framework discovery), the discretionary risk-category adversarial tests, and 2c (anti-pattern scan). The one exception in 2a is the build-command lookup the trial merge needs when `.planning/verify-checklist.md` has no `Build:` line — run only that lookup.
 - **The trial merge and the repo checklist still run** at criteria-only. They are gates, like carried findings, not discretionary testing. The **generic checklist is skipped** at this depth.
@@ -39,7 +39,7 @@ When your prompt carries an explicit **"Verification depth: criteria-only"** ins
 - **Carried Unresolved Review Findings remain mandatory Stage 2b targets at any depth.** Narrowing never waives them: each still gets a direct test or reproduction attempt and a reproduced / not reproduced / not testable outcome in the Carried Review Findings table.
 - Open VERIFY.md's Stage 2 section with this line **copied verbatim, character for character** — do not paraphrase it, reword it, reformat it, or fold it into a sentence of your own:
 
-  `Stage 2 narrowed by profile: criteria-only — discretionary bug hunt and anti-pattern scan skipped.`
+  `Stage 2 narrowed by --quick: criteria-only — discretionary bug hunt and anti-pattern scan skipped.`
 
   Audits grep for this exact string, so a reworded equivalent — however clear to a human reader — makes a narrowed run indistinguishable from a full one to any later audit. Add any extra context you want in a **following** sentence; the verbatim line must come first. That following sentence must note that the trial merge and the repo checklist still ran, so the narrowed record does not read as if the gates were skipped too.
 

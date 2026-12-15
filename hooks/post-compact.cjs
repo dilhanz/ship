@@ -18,7 +18,7 @@ const AUTO_RECORD = 'AUTO.json';
 // A directory name that is safe to hand back as a command argument.
 const SAFE_SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const SAFE_TASK_ID = /^[A-Za-z0-9._:-]{1,80}$/;
-const WORKFLOW_KINDS = ['plan', 'build'];
+const WORKFLOW_KINDS = ['build'];
 
 function parsePayload(text) {
   try {
