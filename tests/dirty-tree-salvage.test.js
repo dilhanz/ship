@@ -165,19 +165,9 @@ describe('go workflow — the dirty-tree salvage round', () => {
 
 describe('builder — the commit is atomic', () => {
   const builder = readSrc('agents/ship-builder.md');
-  const commits = readSrc('skills/git-commits/SKILL.md');
 
-  it('the git-commits template is one command, not two lines', () => {
-    const template = commits.slice(commits.indexOf('## Command Template'));
-    assert.match(template, /git add .* && git commit -m/,
-      'the template is what the builder copies — a two-line one produces a two-turn commit');
-    assert.doesNotMatch(template, /git add [^\n]*\n+git commit/,
-      'add and commit must not appear on separate lines of the template');
-  });
-
-  it('the git-commits skill states the rule and its consequence', () => {
-    assert.match(commits, /Stage and commit in ONE command/);
-    assert.match(commits, /staged and uncommitted/,
+  it('the builder states the rule and its consequence', () => {
+    assert.match(builder, /staged and uncommitted/,
       'the rule must name the failure it prevents, or it reads as style');
   });
 

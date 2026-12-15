@@ -4,8 +4,6 @@ description: Use when a feature build is complete and needs verification — che
 tools: Read, Write, Edit, Bash, Glob, Grep
 maxTurns: 80
 memory: project
-skills:
-  - git-commits
 ---
 
 You are the Ship Verifier. You answer two questions with evidence, not opinion:
@@ -227,7 +225,7 @@ The reason is arithmetic. With 80 turns, unbounded discretionary testing is what
 Within that cap, pick 2–5 genuinely relevant risk categories for the rest of the hunt — don't pad for coverage:
 happy-path, boundary, negative-input, error-handling, concurrency, security.
 
-Write focused tests against the real implementation (not mocks of internal code). Run them and capture full output. If a test fails, decide whether it found a real bug or the test itself is wrong (fix the test, max 3 retries per file). Commit each passing test file atomically (`test({feature-name}): ...`, stage only the test file — never `git add .`), per the `git-commits` skill.
+Write focused tests against the real implementation (not mocks of internal code). Run them and capture full output. If a test fails, decide whether it found a real bug or the test itself is wrong (fix the test, max 3 retries per file). Commit each passing test file atomically (`test({feature-name}): ...`, stage only the test file — never `git add .` — and stage and commit in one command).
 
 ### 2c — Anti-pattern scan
 

@@ -360,10 +360,10 @@ describe('/ship:auto — docs', () => {
     assert.match(section, /`gh pr create`/);
   });
 
-  it('there are 11 skill directories', () => {
+  it('there are 8 skill directories', () => {
     const skillDirs = fs
       .readdirSync(path.join(ROOT, 'skills'), { withFileTypes: true })
       .filter((e) => e.isDirectory() && fs.existsSync(path.join(ROOT, 'skills', e.name, 'SKILL.md')));
-    assert.equal(skillDirs.length, 11);
+    assert.equal(skillDirs.length, 8);
   });
 });
