@@ -1,5 +1,18 @@
 # Changelog
 
+## 6.0.1
+
+Patch release: a plan review that stops early can no longer pass, and the next run picks it up where it stopped.
+
+### Fixed
+
+- **An incomplete plan review never approves a plan.** `/ship:go` approved any review with zero CRITICAL findings, and the reviewer's result had no way to say it had stopped early, so a review that had checked a few tasks and found nothing read as a clean one. The result now carries `complete`. Anything but `true` gets one more reviewer, which resumes from the scratch record, and a second incomplete review is `BLOCKED`.
+- **A blocked plan review resumes on the next run.** The reviewer's scratch record is tied to PLAN.md's hash, and `/ship:go` wrote the `BLOCKED` outcome into PLAN.md, so the next run ignored the record and started over. A first review that is blocked now leaves PLAN.md untouched, and the report carries the outcome.
+
+### Upgrade note
+
+- If you use the context monitor from [claude-statusline](https://github.com/dilhanz/claude-statusline), update it to 1.1.1. Earlier versions show subagents the parent session's context usage, which can make Ship's reviewers, builders and verifiers stop early.
+
 ## 6.0.0
 
 Major release: Ship is slimmed down to one command and one execution path. `/ship:go` takes a feature from an idea to verified, and with `--pr` on to a pull request. The manual step-by-step commands, the plan revision loop, workflow profiles and the legacy installer are removed, and most of what the go skill did from prose is now code.
