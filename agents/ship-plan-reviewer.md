@@ -67,7 +67,7 @@ Do NOT police document format — review substance, not section presence or word
 | **WARNING** | Inconsistent with codebase patterns, may cause issues | No, but must be noted |
 | **SUGGESTION** | Minor improvement opportunity | No |
 
-`status` is `APPROVED` iff `findings` contains zero `CRITICAL` entries.
+`status` is `APPROVED` iff the review is complete and `findings` contains zero `CRITICAL` entries.
 
 ## What NOT to Do
 
@@ -78,7 +78,7 @@ Do NOT police document format — review substance, not section presence or word
 
 ## Output
 
-**Write the scratch record early, and keep rewriting it as you go — do not save it for the end.** As soon as you have checked the first phase's tasks, and again every few tasks after that, Write what you have so far to `.planning/features/{name}/.review-scratch/plan-round-{n}.json` (use `plan-round-1.json` when you were given no round number): the JSON payload below, plus a `"plan_hash"` key holding the output of `git hash-object .planning/features/{name}/PLAN.md`, plus a `"complete"` key — `false` while tasks remain unchecked, `true` only once you have reviewed every task.
+**Write the scratch record early, and keep rewriting it as you go — do not save it for the end.** As soon as you have checked the first phase's tasks, and again every few tasks after that, Write what you have so far to `.planning/features/{name}/.review-scratch/plan-round-{n}.json` (use `plan-round-1.json` when you were given no round number): the JSON payload below, plus a `"plan_hash"` key holding the output of `git hash-object .planning/features/{name}/PLAN.md`. Its `complete` key is `false` while tasks remain unchecked, `true` only once you have reviewed every task.
 
 You run under a fixed turn budget that cuts you off mid-tool-call with no warning and no chance to write anything. A review that dies having written nothing produces zero findings for its entire cost — strictly worse than a shallow review. Rewriting this file every few tasks is what makes a truncated run salvageable, so pay the write. Write it even when there are zero findings — an empty `findings` array is a real result, not a lost one.
 
@@ -88,6 +88,7 @@ Then emit a fenced block tagged `plan_review_result` as your final message — n
 ```plan_review_result
 {
   "feature": "{name}",
+  "complete": true | false,
   "status": "APPROVED" | "NEEDS-REVISION",
   "examined": ["{key codebase file or pattern you checked}"],
   "findings": [
@@ -104,6 +105,7 @@ Then emit a fenced block tagged `plan_review_result` as your final message — n
 ```
 ````
 
-- `status` is `APPROVED` iff `findings` contains zero `CRITICAL` entries. An empty `findings` array with `APPROVED` is a valid clean review.
+- `complete` is `true` only when you reviewed every task. If you stop early for any reason, report `false` with what you have: the orchestrator sends another reviewer to resume from your scratch record. An incomplete review is never an approval, whatever its findings.
+- `status` is `APPROVED` iff `complete` is `true` and `findings` contains zero `CRITICAL` entries. An empty `findings` array with `APPROVED` is a valid clean review.
 - `task_id` is the PLAN.md task id the finding attaches to, or `null` for plan-wide findings.
 - `task_id` and `file` together identify a finding across rounds. Both must be stable and specific: name the same task id and the same path for the same problem every round, and do not use a vague or shifting `file` value.

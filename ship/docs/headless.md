@@ -46,7 +46,7 @@ Every headless run terminates with exactly one of these 11 outcomes. Build-stop 
 | `needs-input` | The plan revision met a finding only a human can settle — questions parked in QUESTIONS.md awaiting answers (or the re-invocation cap was reached). | `planned` |
 | `stuck` | No longer emitted. Since 6.0.0 the plan review has no loop, so there is no convergence guard to fire. The word stays in the vocabulary so a caller's classifier remains valid. | `planned` |
 | `unresolved` | The plan still had CRITICAL findings after its one revision and re-review. | `planned` |
-| `blocked` | The plan reviewer returned no result, twice. | `planned` |
+| `blocked` | The plan review did not complete, twice. | `planned` |
 | `verify-fail` | Verifier verdict FAIL after go's own fix rounds (§8) were spent or refused — fix tasks for the last FAIL are already in PLAN.md. | `plan-verified` |
 | `needs-context` | Builder stopped with NEEDS_CONTEXT — a task needs information not in the plan or codebase. | `building` |
 | `exhausted` | Builder rounds exhausted with no forward progress — tasks likely need to be smaller. | `building` |

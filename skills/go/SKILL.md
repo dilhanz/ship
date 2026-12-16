@@ -146,9 +146,9 @@ One independent review, at most one revision, and one re-review. There is no loo
 
 **Headless pre-check:** under `--headless`, before the first review, check for `.planning/features/{name}/QUESTIONS.md` and run the answer round-trip in **`ship/docs/headless.md` §7**: answered → the answers are the settled input to step 3's revision, which runs before any review and is followed by step 4's re-review against the findings recorded in PLAN.md (archive the file once the revision has landed); unanswered → terminate as `needs-input` (detail: "QUESTIONS.md awaiting answers", `questions_file` set) without reviewing; absent → start at step 1.
 
-1. **Review.** Invoke the Agent tool with `subagent_type: "ship:ship-plan-reviewer"` and the prompt `Review the plan for feature: {name}. This is review round 1.` The reviewer has a fresh context and did not write the plan; that independence is the point, so never review the plan yourself. Its final message is a fenced `plan_review_result` block: `{ feature, status, examined, findings }`. Parse it.
+1. **Review.** Invoke the Agent tool with `subagent_type: "ship:ship-plan-reviewer"` and the prompt `Review the plan for feature: {name}. This is review round 1.` The reviewer has a fresh context and did not write the plan; that independence is the point, so never review the plan yourself. Its final message is a fenced `plan_review_result` block: `{ feature, complete, status, examined, findings }`. Parse it. It counts as a review only when `complete` is `true`.
 
-   **No parseable result** (the agent died or returned no block): run `git hash-object .planning/features/{name}/PLAN.md` and Read `.planning/features/{name}/.review-scratch/plan-round-{round}.json`, the record the reviewer writes as it goes. If it parses, its `plan_hash` equals that hash and `complete` is `true`, adopt its `findings` as the review. Otherwise invoke the reviewer once more (it resumes from that record). A second failure is **`BLOCKED`**: a plan is never approved without a completed review.
+   **No completed review** (the agent died, returned no block, or `complete` is not `true`, even with zero findings): run `git hash-object .planning/features/{name}/PLAN.md` and Read `.planning/features/{name}/.review-scratch/plan-round-{round}.json`, the record the reviewer writes as it goes. If it parses, its `plan_hash` equals that hash and `complete` is `true`, adopt its `findings` as the review. Otherwise invoke the reviewer once more (it resumes from that record). A second failure is **`BLOCKED`**: a plan is never approved without a completed review.
 
 2. **Zero CRITICAL findings → `APPROVED`.**
 
@@ -168,11 +168,13 @@ One independent review, at most one revision, and one re-review. There is no loo
    - **Interactive, including `--pr`:** ask it directly with AskUserQuestion (2–4 concrete options; the automatic Other option covers anything else), apply the answer, and record it under `## Decisions`. This is the `NEEDS_INPUT` question, the one a `--pr` run may ask.
    - **Headless:** do NOT call AskUserQuestion. Apply every revision that does not depend on the answer, write `.planning/features/{name}/QUESTIONS.md` in the format specified in **`ship/docs/headless.md` §6**, leave CONTEXT.md at `planned`, and terminate as `needs-input` with `questions_file` set. A third park for the same feature (two answered files already archived, **§7**) still writes the file and carries the detail "re-invocation cap reached — escalate to a human".
 
-4. **Re-review.** Invoke the reviewer again with the prompt `Review the plan for feature: {name}. This is review round 2. Prior CRITICAL findings:` followed by the round-1 CRITICAL findings as a JSON array. It checks that each is resolved and raises new findings only when they would break the build. Step 1's no-result rule applies. Zero CRITICAL findings → `APPROVED`. Any left → **`UNRESOLVED`**: there is no second revision.
+4. **Re-review.** Invoke the reviewer again with the prompt `Review the plan for feature: {name}. This is review round 2. Prior CRITICAL findings:` followed by the round-1 CRITICAL findings as a JSON array. It checks that each is resolved and raises new findings only when they would break the build. Step 1's rule for a review that did not complete applies. Zero CRITICAL findings → `APPROVED`. Any left → **`UNRESOLVED`**: there is no second revision.
 
-### Write the outcome block (every terminal status)
+### Write the outcome block
 
-Before branching, record the outcome in `.planning/features/{name}/PLAN.md`: ensure a `## Plan Review` section exists — **create it if absent**, since on a clean round 1 nothing has written it yet — then append it with the Edit tool:
+**Not when round 1 is `BLOCKED`.** Leave PLAN.md untouched then: the scratch record is tied to PLAN.md's hash, and any edit makes the re-run ignore it and start over. The report carries the outcome instead.
+
+On every other terminal status, before branching, record the outcome in `.planning/features/{name}/PLAN.md`: ensure a `## Plan Review` section exists — **create it if absent**, since on a clean round 1 nothing has written it yet — then append it with the Edit tool:
 
 ```markdown
 ### Outcome — {APPROVED | UNRESOLVED | BLOCKED | NEEDS_INPUT}
@@ -187,12 +189,12 @@ Before branching, record the outcome in `.planning/features/{name}/PLAN.md`: ens
 
 - **`APPROVED`** — set CONTEXT.md `status: plan-verified`. The outcome block additionally lists the examined files and any WARNING/SUGGESTION findings, each WARNING followed by its disposition from **Apply the warnings** below. Continue to section 3.
 - **`UNRESOLVED`** — leave CONTEXT.md `status: planned`. Report the surviving CRITICAL findings, and tell the user to run `/ship:plan {name}` (its replan mode picks the findings up) and then `/ship:go {name}`. Stop.
-- **`BLOCKED`** — leave CONTEXT.md `status: planned`. Report that the reviewer produced no result twice, say whether PLAN.md was already revised (it was if step 3 ran), and recommend re-running `/ship:go {name}`. Stop.
+- **`BLOCKED`** — leave CONTEXT.md `status: planned`. Report that the review did not complete in two attempts, what the scratch record says was and was not checked, and any findings in it. Say whether PLAN.md was already revised (it was if step 3 ran), and recommend re-running `/ship:go {name}`. Stop.
 - **`NEEDS_INPUT`** (headless only) — as step 3 says.
 
 **Invariant:** only `APPROVED` advances the status machine. `UNRESOLVED`, `BLOCKED` and `NEEDS_INPUT` all leave CONTEXT.md at `planned` and never proceed to build.
 
-**Scratch cleanup.** After the branch, delete `.planning/features/{name}/.review-scratch/plan-round-*.json` on every outcome except `BLOCKED` (the re-run resumes from them). Each record is fingerprinted with the PLAN.md hash it was written against, so a leftover is not dangerous, only useless. On `APPROVED`, section 6 clears the whole directory anyway.
+**Scratch cleanup.** After the branch, delete `.planning/features/{name}/.review-scratch/plan-round-*.json` on every outcome except `BLOCKED` (a re-run resumes from the round-1 record). Each record is fingerprinted with the PLAN.md hash it was written against, so a leftover is not dangerous, only useless. On `APPROVED`, section 6 clears the whole directory anyway.
 
 ### Apply the warnings (`APPROVED` only)
 
