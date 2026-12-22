@@ -26,7 +26,9 @@ Before exploring, decide whether this is a fresh plan or a **replan**. Replan mo
 2. it contains a `## Plan Review` section, **and**
 3. that section's latest entry is not approved — it ends in a `### Review {n} — NEEDS-REVISION` block (`/ship:go` wrote the findings and invoked this skill to revise), or its last `### Outcome — {status}` heading is `UNRESOLVED` or `BLOCKED` (or `STUCK`, from an older Ship).
 
-Anything else — no PLAN.md, no review section, or a last verdict of `APPROVED` — is a fresh plan: follow the steps below exactly as today.
+Anything else — no PLAN.md, no review section, or a last verdict of `APPROVED` — is a fresh plan: follow the steps below, starting with **Unfinished plan**.
+
+**Unfinished plan.** When CONTEXT.md's status is `brainstormed` and PLAN.md already exists without a `## Plan Review` section, an earlier session or a compaction interrupted the planning. Read PLAN.md and continue from it: its `## Exploration Summary` and `## Decisions` are findings already paid for, so spot-check the few a task will depend on, explore only what is missing, and never ask the user again about a decision recorded there. Tasks it already lists are a draft: they still go through Steps 5 and 6.
 
 In replan mode, the open findings are the reason the skill was invoked, and the plan is revised around them rather than rewritten:
 
@@ -56,14 +58,20 @@ Scale exploration to uncertainty — the gate is the output, not the process:
 
 - **Read CONTEXT.md `## Codebase Notes` first, if present.** When the brainstorm already mapped the territory, do not re-explore it — verify with spot-checks only.
 - **Read `.planning/verify-checklist.md`, if present.** The verifier fails the feature on every bullet the diff violates. A bullet that bears on this feature is a design constraint: settle it in the `<action>` of the task it governs, rather than leaving it for a fix round after the design is fixed.
-- **Small or familiar surface:** explore inline with Glob/Read/Grep.
-- **Large or unfamiliar surface:** fan out parallel Explore agents — you choose how many and what each investigates. Similar features, architecture, and conventions remain useful lenses, not mandatory slots.
+- **Small or familiar surface** (about five files or fewer): explore inline with Glob/Read/Grep.
+- **Anything larger:** fan out parallel Explore agents — you choose how many and what each investigates. Similar features, architecture, and conventions remain useful lenses, not mandatory slots. Ask each for a short report: `file:line` references, the signatures and contracts the plan will rely on, conventions, and surprises, with no file dumps. Do not read the same surface yourself while they run.
 
-Planning may start only when you know the integration points, the closest existing patterns, and the conventions the new code must follow. Collect what you learned into an `## Exploration Findings` block; these findings land in PLAN.md's `## Exploration Summary`.
+**Protect this conversation's context.** It also has to carry the plan review and the fix rounds, and planning is what fills it.
+
+- After the reports are in, open only the line ranges a task's contract depends on. Never `cat` whole source files or several files in one call.
+- Mocks, design files and questions for the user stay in this conversation, because the user approves them here. Open only the screens this feature touches, and each image once.
+- **Save as you go.** Once the first findings are in, write `.planning/features/{name}/PLAN.md` with the Step 7 frontmatter, `## Exploration Summary` and `## Decisions`, and extend both sections with Edit as each finding, decision or user answer settles. CONTEXT.md stays at `brainstormed` until Step 8, which is what marks the plan as unfinished. If the conversation is compacted, re-read PLAN.md and continue.
+
+Planning may start only when you know the integration points, the closest existing patterns, and the conventions the new code must follow. All of that belongs in PLAN.md's `## Exploration Summary`.
 
 ## Post-Exploration Clarifying Questions
 
-Review the Exploration Findings and CONTEXT.md together. Ask follow-up questions only if ANY of these are true:
+Review the `## Exploration Summary` and CONTEXT.md together. Ask follow-up questions only if ANY of these are true:
 
 - An integration point exists that CONTEXT.md doesn't address
 - A critical design decision wasn't settled during brainstorming but is now visible from the code
@@ -200,7 +208,7 @@ Completeness, wiring, ordering, and phase-coherence judgments belong to the inde
 
 **In replan mode, do not Write the template.** Edit `.planning/features/{name}/PLAN.md` in place: revise the tasks the findings name, preserve everything else (including `## Plan Review`), and append the `### Round {n} — /ship:plan` subsection described under Replan Mode.
 
-Otherwise, write `.planning/features/{name}/PLAN.md`:
+Otherwise, complete `.planning/features/{name}/PLAN.md` to this template, keeping the `## Exploration Summary` and `## Decisions` entries already saved there:
 
 ```markdown
 ---
