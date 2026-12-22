@@ -134,7 +134,7 @@ Route on the feature's `status` and run these inline, in order, until the featur
 
 | Status | Action |
 |--------|--------|
-| `brainstormed` | Invoke the `/ship:plan` skill. On success the status becomes `planned`. |
+| `brainstormed` | Invoke the `/ship:plan` skill, also when a PLAN.md already exists: at this status it is an unfinished plan, which the skill continues. Never review or build it. On success the status becomes `planned`. |
 | `planned` | Run the plan review (section 2a). |
 | `done` | Go to section 7. Under `--headless`, do NOT invoke `/ship:finish` — terminate with outcome `done` and detail "feature already done; finish is never attempted headlessly". |
 
