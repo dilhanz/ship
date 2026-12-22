@@ -1,5 +1,19 @@
 # Changelog
 
+## 6.0.2
+
+Patch release: planning a large feature no longer fills the main session, and interrupted planning continues instead of starting over.
+
+### Fixed
+
+- **Planning keeps broad code reading out of the main session.** On a surface larger than about five files, `/ship:plan` sends Explore agents to read it and return short `file:line` reports, then opens only the line ranges a task depends on. Mocks and questions for the user stay in the main session.
+- **Planning saves its findings as it goes.** `## Exploration Summary` and `## Decisions` are written to PLAN.md as they settle, not only when the plan is finished, so a compaction or a new session loses little.
+- **An unfinished plan is continued.** A PLAN.md on a feature still at `brainstormed` is an interrupted plan. `/ship:go` and `/ship:plan` pick it up from the saved findings and never review or build it as it stands.
+
+### Upgrade note
+
+- If you use the context monitor from [claude-statusline](https://github.com/dilhanz/claude-statusline), update it to 1.1.2. Earlier versions tell Claude to stop when context runs low, which ends a `/ship:go` run that would have survived a compaction.
+
 ## 6.0.1
 
 Patch release: a plan review that stops early can no longer pass, and the next run picks it up where it stopped.
